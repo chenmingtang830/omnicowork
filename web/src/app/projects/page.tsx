@@ -16,7 +16,7 @@ export default function ProjectsOverview() {
         {projects.map((p) => {
           const mine = tasks.filter((t) => t.projectId === p.id);
           const working = mine.filter((t) => t.state === "in_progress").length;
-          const waiting = mine.filter((t) => t.state === "needs_review").length;
+          const waiting = mine.filter((t) => t.state === "waiting").length;
           return (
             <Link key={p.id} href={`/projects/${p.id}`}>
               <Card className="p-4 transition-colors hover:border-primary/40">

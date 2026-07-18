@@ -1,72 +1,62 @@
 "use client";
 
 /**
- * In-memory product state machine. Stands in for services/artifacts +
- * the omnigent server; timers simulate agent work so the full loop —
- * dispatch → draft → review → request changes → warm-session revision →
- * approve — is explorable with no backend.
+ * In-memory product state machine for the chat-first model
+ * (docs/POSITIONING.md). Timers simulate the worker/reviewer agents and a
+ * teammate so the full loop — dispatch → thread + live panel → multiplayer
+ * comments → reviewer critique → revision → Complete & save to Artifacts →
+ * Continue working — is explorable with no backend.
  */
 
-import React, { createContext, useContext, useMemo, useReducer } from "react";
+import React, { createContext, useContext, useMemo, useReducer, useRef } from "react";
 import {
   AgentConfig,
-  Amendment,
-  BRIEF_DRAFT_1,
-  BRIEF_DRAFT_2,
-  Doc,
+  Artifact,
+  BRIEF_TITLE,
+  BRIEF_V1,
+  BRIEF_V2,
   Harness,
   Project,
-  Review,
+  REVIEWER_CRITIQUE,
   RoutingRule,
   SEED_AGENTS,
-  SEED_DOCS,
+  SEED_ARTIFACTS,
   SEED_PROJECTS,
-  SEED_REVIEWS,
   SEED_RULES,
   SEED_SESSIONS,
   SEED_TASKS,
   Session,
   Task,
+  TranscriptMsg,
 } from "./domain";
 
 interface State {
   projects: Project[];
   tasks: Task[];
-  docs: Doc[];
-  reviews: Review[];
+  artifacts: Artifact[];
   sessions: Session[];
   agents: AgentConfig[];
   rules: RoutingRule[];
-  nextIds: { session: number; review: number; rule: number };
+  nextIds: { session: number; rule: number };
 }
 
 const seed: State = {
   projects: SEED_PROJECTS,
   tasks: SEED_TASKS,
-  docs: SEED_DOCS,
-  reviews: SEED_REVIEWS,
+  artifacts: SEED_ARTIFACTS,
   sessions: SEED_SESSIONS,
   agents: SEED_AGENTS,
   rules: SEED_RULES,
-  nextIds: { session: 142, review: 14, rule: 4 },
+  nextIds: { session: 142, rule: 4 },
 };
 
 type Action =
-  | {
-      type: "dispatch";
-      title: string;
-      projectId: string;
-      harness: Harness;
-      routedBy?: string;
-      taskId: string;
-      sessionId: number;
-    }
-  | { type: "draft_arrived"; taskId: string }
-  | { type: "request_changes"; reviewId: number; comment: { anchor: string; text: string } }
-  | { type: "revision_arrived"; reviewId: number }
-  | { type: "approve"; reviewId: number }
+  | { type: "session_create"; session: Session; task: Task }
+  | { type: "session_msg"; sessionId: number; msg: TranscriptMsg; status?: Session["status"] }
+  | { type: "session_panel"; sessionId: number; panel: Session["panel"]; status?: Session["status"] }
+  | { type: "task_state"; sessionId: number; state: Task["state"] }
+  | { type: "save_artifact"; sessionId: number; note: string }
   | { type: "update_task"; taskId: string; patch: Partial<Task> }
-  | { type: "inline_edit"; reviewId: number; blockIndex: number; text: string }
   | { type: "save_agent"; harness: Harness; patch: Partial<AgentConfig> }
   | { type: "add_rule" }
   | { type: "update_rule"; id: number; patch: Partial<RoutingRule> }
@@ -74,264 +64,245 @@ type Action =
 
 function reducer(state: State, a: Action): State {
   switch (a.type) {
-    case "dispatch": {
-      const session: Session = {
-        id: a.sessionId,
-        harness: a.harness,
-        status: "working",
-        transcript: [
-          { role: "you", text: a.title },
-          {
-            role: "system",
-            text: a.routedBy
-              ? `routed by omnigent (auto): ${a.routedBy} → ${a.harness} · session ${a.sessionId} started`
-              : `session ${a.sessionId} started · ${a.harness}`,
-          },
-        ],
-      };
-      const task: Task = {
-        id: a.taskId,
-        title: a.title.replace(/^Write a one-page /i, "").replace(/\.$/, ""),
-        projectId: a.projectId,
-        harness: a.harness,
-        state: "in_progress",
-        sessionId: a.sessionId,
-        startedAgo: "now",
-        assignee: "richard",
-        priority: "none",
-        labels: [],
-      };
-      return { ...state, sessions: [session, ...state.sessions], tasks: [task, ...state.tasks] };
-    }
-    case "draft_arrived": {
-      const task = state.tasks.find((t) => t.id === a.taskId);
-      if (!task || task.docId) return state;
-      const docId = "competitive-brief";
-      const reviewId = state.nextIds.review;
-      const doc: Doc = {
-        id: docId,
-        title: "Competitive brief: agent features in Linear & Notion",
-        projectId: task.projectId,
-        kind: "doc",
-        drafts: [{ ...BRIEF_DRAFT_1, amendments: [] }],
-      };
-      const review: Review = { id: reviewId, docId, draftN: 1, status: "needs_review", sessionId: task.sessionId };
+    case "session_create":
       return {
         ...state,
-        docs: [doc, ...state.docs],
-        reviews: [review, ...state.reviews],
-        nextIds: { ...state.nextIds, review: reviewId + 1 },
-        tasks: state.tasks.map((t) =>
-          t.id === a.taskId ? { ...t, state: "needs_review" as const, docId, reviewId, title: doc.title } : t
-        ),
+        sessions: [a.session, ...state.sessions],
+        tasks: [a.task, ...state.tasks],
+        nextIds: { ...state.nextIds, session: a.session.id + 1 },
+      };
+    case "session_msg":
+      return {
+        ...state,
         sessions: state.sessions.map((s) =>
-          s.id === task.sessionId
+          s.id === a.sessionId
+            ? { ...s, transcript: [...s.transcript, a.msg], status: a.status ?? s.status }
+            : s
+        ),
+      };
+    case "session_panel":
+      return {
+        ...state,
+        sessions: state.sessions.map((s) =>
+          s.id === a.sessionId ? { ...s, panel: a.panel, status: a.status ?? s.status } : s
+        ),
+      };
+    case "task_state":
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => (t.sessionId === a.sessionId ? { ...t, state: a.state } : t)),
+      };
+    case "save_artifact": {
+      const session = state.sessions.find((s) => s.id === a.sessionId);
+      if (!session || !session.panel) return state;
+      const existing = session.artifactId ? state.artifacts.find(
+        (x) => x.id === session.artifactId
+      ) : state.artifacts.find((x) => x.title === session.title);
+      const artifactId = existing?.id ?? session.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
+      const n = (existing?.versions.at(-1)?.n ?? 0) + 1;
+      const version = { n, blocks: session.panel, note: a.note, sessionId: session.id, by: "richard" };
+      const artifacts = existing
+        ? state.artifacts.map((x) => (x.id === existing.id ? { ...x, versions: [...x.versions, version] } : x))
+        : [
+            { id: artifactId, title: session.title, projectId: session.projectId, kind: "doc" as const, versions: [version] },
+            ...state.artifacts,
+          ];
+      return {
+        ...state,
+        artifacts,
+        sessions: state.sessions.map((s) =>
+          s.id === a.sessionId
             ? {
                 ...s,
-                status: "waiting" as const,
+                status: "archived" as const,
+                artifactId,
+                savedVersion: n,
                 transcript: [
                   ...s.transcript,
-                  {
-                    role: "agent" as const,
-                    text: "Submitted Draft 1 and assigned it to you for review. I flagged one figure I couldn't verify.",
-                  },
+                  { role: "system" as const, who: "system", text: `richard saved this as ${session.title} · v${n} — session archived` },
                 ],
               }
             : s
         ),
+        tasks: state.tasks.map((t) => (t.sessionId === a.sessionId ? { ...t, state: "settled" as const } : t)),
       };
     }
-    case "request_changes": {
-      const review = state.reviews.find((r) => r.id === a.reviewId);
-      if (!review) return state;
-      return {
-        ...state,
-        reviews: state.reviews.map((r) =>
-          r.id === a.reviewId ? { ...r, status: "revising" as const, comment: a.comment } : r
-        ),
-        sessions: state.sessions.map((s) =>
-          s.id === review.sessionId
-            ? {
-                ...s,
-                status: "working" as const,
-                transcript: [
-                  ...s.transcript,
-                  { role: "you" as const, text: `On “${a.comment.anchor}”: ${a.comment.text}` },
-                  { role: "system" as const, text: "changes requested — session resumed with full context" },
-                ],
-              }
-            : s
-        ),
-      };
-    }
-    case "revision_arrived": {
-      const review = state.reviews.find((r) => r.id === a.reviewId);
-      if (!review || review.status !== "revising") return state;
-      return {
-        ...state,
-        docs: state.docs.map((d) =>
-          d.id === review.docId ? { ...d, drafts: [...d.drafts, { ...BRIEF_DRAFT_2, amendments: [] }] } : d
-        ),
-        reviews: state.reviews.map((r) =>
-          r.id === a.reviewId ? { ...r, status: "needs_review" as const, draftN: 2 } : r
-        ),
-        sessions: state.sessions.map((s) =>
-          s.id === review.sessionId
-            ? {
-                ...s,
-                status: "waiting" as const,
-                transcript: [
-                  ...s.transcript,
-                  {
-                    role: "agent" as const,
-                    text: "Removed the unverified figure and resubmitted as Draft 2. Only the flagged sentence changed.",
-                  },
-                ],
-              }
-            : s
-        ),
-      };
-    }
-    case "approve": {
-      const review = state.reviews.find((r) => r.id === a.reviewId);
-      if (!review) return state;
-      return {
-        ...state,
-        reviews: state.reviews.map((r) => (r.id === a.reviewId ? { ...r, status: "approved" as const } : r)),
-        docs: state.docs.map((d) => (d.id === review.docId ? { ...d, currentDraft: review.draftN } : d)),
-        tasks: state.tasks.map((t) => (t.reviewId === a.reviewId ? { ...t, state: "approved" as const } : t)),
-        sessions: state.sessions.map((s) =>
-          s.id === review.sessionId
-            ? {
-                ...s,
-                status: "idle" as const,
-                transcript: [
-                  ...s.transcript,
-                  { role: "system" as const, text: `Draft ${review.draftN} approved — now the current version` },
-                ],
-              }
-            : s
-        ),
-      };
-    }
-    case "update_task": {
+    case "update_task":
       return { ...state, tasks: state.tasks.map((t) => (t.id === a.taskId ? { ...t, ...a.patch } : t)) };
-    }
-    case "inline_edit": {
-      const review = state.reviews.find((r) => r.id === a.reviewId);
-      if (!review) return state;
-      const amendment: Amendment = { by: "richard", blockIndex: a.blockIndex, text: a.text };
-      return {
-        ...state,
-        docs: state.docs.map((d) =>
-          d.id === review.docId
-            ? {
-                ...d,
-                drafts: d.drafts.map((dr) =>
-                  dr.n === review.draftN
-                    ? {
-                        ...dr,
-                        amendments: [...dr.amendments.filter((x) => x.blockIndex !== a.blockIndex), amendment],
-                      }
-                    : dr
-                ),
-              }
-            : d
-        ),
-        sessions: state.sessions.map((s) =>
-          s.id === review.sessionId
-            ? {
-                ...s,
-                transcript: [...s.transcript, { role: "system" as const, text: `richard edited ¶${a.blockIndex + 1} inline` }],
-              }
-            : s
-        ),
-      };
-    }
-    case "save_agent": {
-      return {
-        ...state,
-        agents: state.agents.map((ag) => (ag.harness === a.harness ? { ...ag, ...a.patch } : ag)),
-      };
-    }
+    case "save_agent":
+      return { ...state, agents: state.agents.map((g) => (g.harness === a.harness ? { ...g, ...a.patch } : g)) };
     case "add_rule": {
       const rule: RoutingRule = { id: state.nextIds.rule, match: "keyword", harness: "claude-code" };
       return { ...state, rules: [...state.rules, rule], nextIds: { ...state.nextIds, rule: rule.id + 1 } };
     }
-    case "update_rule": {
+    case "update_rule":
       return { ...state, rules: state.rules.map((r) => (r.id === a.id ? { ...r, ...a.patch } : r)) };
-    }
-    case "remove_rule": {
+    case "remove_rule":
       return { ...state, rules: state.rules.filter((r) => r.id !== a.id) };
-    }
   }
 }
 
-export interface DispatchResult {
-  harness: Harness;
-  routedBy?: string;
-}
-
 interface Store extends State {
-  dispatchTask: (title: string, projectId: string, harness: Harness | "auto") => DispatchResult;
-  requestChanges: (reviewId: number, comment: { anchor: string; text: string }) => void;
-  approve: (reviewId: number) => void;
+  dispatchTask: (title: string, projectId: string, agentSel: Harness | "auto") => number;
+  sendMessage: (sessionId: number, text: string) => void;
+  askReviewer: (sessionId: number) => void;
+  stopAgent: (sessionId: number) => void;
+  saveToArtifacts: (sessionId: number, note?: string) => void;
+  continueWorking: (artifactId: string) => number;
   updateTask: (taskId: string, patch: Partial<Task>) => void;
-  inlineEdit: (reviewId: number, blockIndex: number, text: string) => void;
   saveAgent: (harness: Harness, patch: Partial<AgentConfig>) => void;
   addRule: () => void;
   updateRule: (id: number, patch: Partial<RoutingRule>) => void;
   removeRule: (id: number) => void;
-  reviewsWaiting: number;
+  waitingCount: number;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, seed);
+  // Sequential-response flag per session so the canned worker replies vary.
+  const repliedOnce = useRef<Set<number>>(new Set());
 
   const store = useMemo<Store>(() => {
-    function resolveAuto(title: string): { harness: Harness; routedBy: string } {
+    const msg = (sessionId: number, m: TranscriptMsg, status?: Session["status"]) =>
+      dispatch({ type: "session_msg", sessionId, msg: m, status });
+
+    function resolveAuto(title: string): { harness: Harness; note?: string } {
       const lower = title.toLowerCase();
       for (const rule of state.rules) {
-        const keywords = rule.match.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean);
-        const hit = keywords.find((k) => lower.includes(k));
-        if (hit) return { harness: rule.harness, routedBy: `matched “${hit}”` };
+        const hit = rule.match.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).find((k) => lower.includes(k));
+        if (hit) return { harness: rule.harness, note: `routed by omnigent (auto): matched “${hit}”` };
       }
-      return { harness: "claude-code", routedBy: "no rule matched, default" };
+      return { harness: "claude-code", note: "routed by omnigent (auto): no rule matched, default" };
     }
 
     return {
       ...state,
-      reviewsWaiting: state.reviews.filter((r) => r.status === "needs_review").length,
-      dispatchTask(title, projectId, harnessSel) {
-        const routed = harnessSel === "auto" ? resolveAuto(title) : { harness: harnessSel, routedBy: undefined };
-        const taskId = `t-${Date.now()}`;
-        const sessionId = state.nextIds.session;
-        dispatch({
-          type: "dispatch",
-          title,
+      waitingCount: state.tasks.filter((t) => t.state === "waiting").length,
+      dispatchTask(title, projectId, agentSel) {
+        const routed = agentSel === "auto" ? resolveAuto(title) : { harness: agentSel, note: undefined };
+        const id = state.nextIds.session;
+        const isBrief = /brief|linear|notion/i.test(title);
+        const sessionTitle = isBrief ? BRIEF_TITLE : title.replace(/\.$/, "");
+        const session: Session = {
+          id,
+          title: sessionTitle,
           projectId,
           harness: routed.harness,
-          routedBy: routed.routedBy,
-          taskId,
-          sessionId,
-        });
-        setTimeout(() => dispatch({ type: "draft_arrived", taskId }), 3500);
-        return routed;
+          status: "working",
+          panel: null,
+          transcript: [
+            { role: "you", who: "richard", text: title },
+            { role: "system", who: "system", text: `${routed.note ? routed.note + " · " : ""}session ${id} started · ${routed.harness}` },
+          ],
+        };
+        const task: Task = {
+          id: `t-${Date.now()}`,
+          title: sessionTitle,
+          projectId,
+          harness: routed.harness,
+          state: "in_progress",
+          sessionId: id,
+          startedAgo: "now",
+          assignee: "richard",
+          priority: "none",
+          labels: [],
+        };
+        dispatch({ type: "session_create", session, task });
+        setTimeout(() => msg(id, { role: "worker", who: routed.harness, text: "On it — outlining first, then drafting into the panel." }), 900);
+        setTimeout(() => {
+          dispatch({ type: "session_panel", sessionId: id, panel: BRIEF_V1, status: "waiting" });
+          dispatch({ type: "task_state", sessionId: id, state: "waiting" });
+          msg(id, {
+            role: "worker",
+            who: routed.harness,
+            text: "First draft is in the panel. Heads up: the 62% adoption figure comes from a secondary source I couldn't trace — verify or tell me to cut it.",
+          });
+        }, 3500);
+        setTimeout(() => {
+          msg(id, { role: "teammate", who: "sarah", text: "Dropping in from the share link — intro reads well. I'd cut any number we can't source, we got burned last quarter." });
+        }, 6500);
+        return id;
       },
-      requestChanges(reviewId, comment) {
-        dispatch({ type: "request_changes", reviewId, comment });
-        setTimeout(() => dispatch({ type: "revision_arrived", reviewId }), 3000);
+      sendMessage(sessionId, text) {
+        msg(sessionId, { role: "you", who: "richard", text }, "working");
+        const session = state.sessions.find((s) => s.id === sessionId);
+        const who = session?.harness ?? "claude-code";
+        const first = !repliedOnce.current.has(sessionId);
+        repliedOnce.current.add(sessionId);
+        setTimeout(() => {
+          if (first) {
+            dispatch({ type: "session_panel", sessionId, panel: BRIEF_V2, status: "waiting" });
+            msg(sessionId, {
+              role: "worker",
+              who,
+              text: "Done — removed the unverified figure and stated explicitly that Linear has published no adoption data. Panel is updated; nothing else touched.",
+            });
+          } else {
+            msg(sessionId, { role: "worker", who, text: "Updated the panel accordingly — take a look and keep the notes coming." }, "waiting");
+          }
+        }, 2200);
       },
-      approve(reviewId) {
-        dispatch({ type: "approve", reviewId });
+      askReviewer(sessionId) {
+        const reviewer = state.agents.find((a) => a.role === "reviewer");
+        const rname = `reviewer · ${reviewer?.harness ?? "pi"}`;
+        msg(sessionId, { role: "system", who: "system", text: `${rname} joined the session` }, "working");
+        setTimeout(() => msg(sessionId, { role: "reviewer", who: rname, text: REVIEWER_CRITIQUE }), 1600);
+        setTimeout(() => {
+          const session = state.sessions.find((s) => s.id === sessionId);
+          dispatch({ type: "session_panel", sessionId, panel: BRIEF_V2, status: "waiting" });
+          msg(sessionId, {
+            role: "worker",
+            who: session?.harness ?? "claude-code",
+            text: "Addressed both points: cut the 62% figure (said the data doesn't exist) and the runtime-cost gap was already stated in the closing line. Panel updated.",
+          });
+        }, 4200);
+      },
+      stopAgent(sessionId) {
+        msg(sessionId, { role: "system", who: "system", text: "richard stopped the agent" }, "waiting");
+      },
+      saveToArtifacts(sessionId, note) {
+        dispatch({ type: "save_artifact", sessionId, note: note ?? "Saved from session." });
+      },
+      continueWorking(artifactId) {
+        const artifact = state.artifacts.find((x) => x.id === artifactId)!;
+        const latest = artifact.versions.at(-1)!;
+        const id = state.nextIds.session;
+        const session: Session = {
+          id,
+          title: artifact.title,
+          projectId: artifact.projectId,
+          harness: "claude-code",
+          status: "waiting",
+          panel: latest.blocks,
+          artifactId,
+          transcript: [
+            {
+              role: "system",
+              who: "system",
+              text: `imported ${artifact.title} · v${latest.n} and history from session ${latest.sessionId}`,
+            },
+            { role: "worker", who: "claude-code", text: `Picking up from v${latest.n} — what should change?` },
+          ],
+        };
+        const task: Task = {
+          id: `t-${Date.now()}`,
+          title: artifact.title,
+          projectId: artifact.projectId,
+          harness: "claude-code",
+          state: "waiting",
+          sessionId: id,
+          startedAgo: "now",
+          assignee: "richard",
+          priority: "none",
+          labels: [],
+        };
+        dispatch({ type: "session_create", session, task });
+        return id;
       },
       updateTask(taskId, patch) {
         dispatch({ type: "update_task", taskId, patch });
-      },
-      inlineEdit(reviewId, blockIndex, text) {
-        dispatch({ type: "inline_edit", reviewId, blockIndex, text });
       },
       saveAgent(harness, patch) {
         dispatch({ type: "save_agent", harness, patch });

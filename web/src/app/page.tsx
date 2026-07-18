@@ -25,12 +25,12 @@ export default function HomePage() {
   const [agentSel, setAgentSel] = useState<string>(AUTO_AGENT);
   const [projectId, setProjectId] = useState("acme-research");
 
-  const active = tasks.filter((t) => t.state !== "approved").slice(0, 5);
+  const active = tasks.filter((t) => t.state !== "settled").slice(0, 5);
 
   function send() {
     if (!prompt.trim()) return;
-    dispatchTask(prompt.trim(), projectId, agentSel === AUTO_AGENT ? "auto" : (agentSel as Harness));
-    router.push(`/projects/${projectId}`);
+    const sessionId = dispatchTask(prompt.trim(), projectId, agentSel === AUTO_AGENT ? "auto" : (agentSel as Harness));
+    router.push(`/sessions/${sessionId}`);
   }
 
   return (
@@ -77,7 +77,7 @@ export default function HomePage() {
           {active.map((t) => (
             <Link
               key={t.id}
-              href={t.reviewId ? `/reviews/${t.reviewId}` : `/projects/${t.projectId}`}
+              href={`/sessions/${t.sessionId}`}
               className="flex items-center gap-3 py-3 text-sm hover:bg-muted/40"
             >
               <HarnessBadge name={t.harness} />

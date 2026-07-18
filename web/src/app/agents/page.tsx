@@ -91,6 +91,25 @@ function AgentCard({ agent }: { agent: AgentConfig }) {
     <Card className="p-4">
       <div className="flex flex-wrap items-center gap-2.5">
         <HarnessBadge name={agent.harness} />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className={
+              "flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium " +
+              (agent.role === "reviewer"
+                ? "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+                : "bg-muted text-muted-foreground")
+            }
+          >
+            {agent.role} <ChevronDown className="size-3" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {(["worker", "reviewer"] as const).map((r) => (
+              <DropdownMenuItem key={r} className="text-xs" onSelect={() => saveAgent(agent.harness, { role: r })}>
+                {r}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <span
           className={
             "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium " +

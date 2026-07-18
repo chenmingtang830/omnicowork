@@ -2,15 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Bot,
-  CheckCircle2,
-  FileText,
-  Home,
-  LayoutGrid,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { Bot, FileText, Home, LayoutGrid, Plus, Sparkles } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -32,13 +24,12 @@ import { useStore } from "@/lib/store";
 
 export function AppSidebar() {
   const path = usePathname();
-  const { projects, tasks, reviewsWaiting } = useStore();
+  const { projects, tasks, waitingCount } = useStore();
 
   const nav = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/projects", label: "Projects", icon: LayoutGrid },
+    { href: "/projects", label: "Projects", icon: LayoutGrid, badge: waitingCount },
     { href: "/artifacts", label: "Artifacts", icon: FileText },
-    { href: "/reviews", label: "Reviews", icon: CheckCircle2, badge: reviewsWaiting },
     { href: "/agents", label: "Agents", icon: Bot },
     { href: "/skills", label: "Skills", icon: Sparkles },
   ];
@@ -93,18 +84,15 @@ export function AppSidebar() {
                     {tasks
                       .filter((t) => t.projectId === p.id)
                       .slice(0, 4)
-                      .map((t) => {
-                        const href = t.reviewId ? `/reviews/${t.reviewId}` : `/projects/${p.id}`;
-                        return (
-                          <SidebarMenuSubItem key={t.id}>
-                            <SidebarMenuSubButton asChild isActive={t.reviewId ? path === `/reviews/${t.reviewId}` : false}>
-                              <Link href={href}>
-                                <span className="truncate">{t.title}</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        );
-                      })}
+                      .map((t) => (
+                        <SidebarMenuSubItem key={t.id}>
+                          <SidebarMenuSubButton asChild isActive={path === `/sessions/${t.sessionId}`}>
+                            <Link href={`/sessions/${t.sessionId}`}>
+                              <span className="truncate">{t.title}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
                   </SidebarMenuSub>
                 </SidebarMenuItem>
               ))}

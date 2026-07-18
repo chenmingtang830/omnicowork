@@ -1,5 +1,11 @@
 # Roadmap
 
+> **Note (2026-07, late):** the product was repositioned chat-first — see
+> [POSITIONING.md](POSITIONING.md), which supersedes the review-centric
+> object model below (Review objects, approval gates, and the semantic-diff
+> ambitions moved to the separate OmniDocs product). Milestone staging and
+> the vocabulary/IA decisions below still broadly apply.
+
 Guiding rule: **M0 proves the loop; everything after scales it.** The one
 irreplaceable bet is that "agent commits → human reviews a semantic diff →
 feedback re-enters the live session" *feels* dramatically better than

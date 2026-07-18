@@ -13,8 +13,8 @@ import type { Task, TaskState } from "@/lib/domain";
 
 const COLUMNS: { state: TaskState; title: string }[] = [
   { state: "in_progress", title: "In progress" },
-  { state: "needs_review", title: "Needs your review" },
-  { state: "approved", title: "Approved" },
+  { state: "waiting", title: "Waiting on you" },
+  { state: "settled", title: "Settled" },
 ];
 
 export default function ProjectPage() {
@@ -111,9 +111,7 @@ export default function ProjectPage() {
 }
 
 function taskHref(t: Task): string | null {
-  if (t.reviewId && t.state !== "approved") return `/reviews/${t.reviewId}`;
-  if (t.state === "approved" && t.docId) return `/artifacts/${t.docId}`;
-  return null;
+  return `/sessions/${t.sessionId}`;
 }
 
 function RowLink({ task, children }: { task: Task; children: React.ReactNode }) {
@@ -140,11 +138,6 @@ function TaskCard({ task }: { task: Task }) {
         <StatePill state={task.state} />
       </div>
       <TaskAttrChips task={task} />
-      {task.state === "needs_review" && (
-        <div className="mt-2 inline-block rounded-md bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-          Draft · assigned to you
-        </div>
-      )}
     </Card>
   );
   return href ? <Link href={href}>{body}</Link> : body;
