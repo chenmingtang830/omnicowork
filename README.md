@@ -1,67 +1,52 @@
 # OmniCowork
 
-**Open-source multiplayer cowork — self-hosted, any agent, built-in version control.**
+**Open-source multiplayer cowork — self-hosted, any agent, built-in
+version control.**
 
-OmniCowork is a knowledge-work orchestration layer built on
-[omnigent](https://github.com/omnigent-ai/omnigent). Agents do the work —
-research, documents, analyses, decks — and OmniCowork gives your team the
-harness around them: versioned artifacts, semantic diffs, a review loop that
-routes feedback back into the live agent session, and approval policies that
-gate what ships.
-
-Think of it as **version control for knowledge work**: agents commit, humans
-review, policies protect.
+OmniCowork is the open take on the agent-chat workflow: describe the
+work, any [omnigent](https://github.com/omnigent-ai/omnigent) harness
+(Claude Code, Codex, Pi, …) does it in a live session, teammates drop in
+to steer, a reviewer agent critiques on demand — and finished work
+settles into a versioned artifact library instead of dying in
+scrollback.
 
 ## Why
 
-- **Multiplayer.** Claude Cowork is single-player and local. OmniCowork
-  sessions are shared: teammates watch, comment, take over, and approve.
-- **Any agent.** Built on omnigent's meta-harness — Claude Code, Codex,
-  Cursor, OpenCode, Pi, or your own YAML-defined agents, mixed freely.
-  No model or vendor lock-in.
-- **Self-hosted.** Your artifacts, your sessions, your audit trail, on your
-  infrastructure.
-- **Built-in version control.** Every agent work product is a versioned
-  artifact. Each round of agent work becomes a *change request* with a
-  semantic diff — what changed in meaning, not just in bytes. Review
-  comments flow back into the originating session; the agent revises with
-  full context. Policy gates decide what needs human sign-off.
+- **Multiplayer.** Sessions are shareable: teammates watch live, post
+  into the thread, and (soon) co-drive. Claude Cowork is single-player;
+  this isn't.
+- **Any agent.** Workers, reviewers, and one-sentence **fan-out** to a
+  team of parallel sessions on mixed harnesses (polly pattern) — no
+  vendor lock-in, ever.
+- **Self-hosted.** `npx omnicowork` locally, or Docker/Railway/Render/Fly
+  in the cloud with agents in omnigent's managed sandboxes. Zero
+  telemetry — your instance talks only to your own model providers.
+- **Built-in version control (of finished things).** One click —
+  *Complete & save to Artifacts* — snapshots the session's deliverables
+  as versioned artifacts, each linked to the conversation that made it.
+  *Continue working* reopens any artifact in a fresh session with its
+  history imported.
 
-## Architecture
+## The model in one diagram
 
 ```
-┌─────────────────────────────────────────────────┐
-│  web/        OmniCowork app (board, review UI,  │
-│              semantic diff viewer)              │
-├─────────────────────────────────────────────────┤
-│  services/   Artifact store · diff pipeline ·   │
-│  artifacts/  change requests · approval states  │
-├─────────────────────────────────────────────────┤
-│  agent/      Cowork agent config (+ optional    │
-│  skills/     sub-agents) · knowledge-work skills│
-├─────────────────────────────────────────────────┤
-│  omnigent    Engine (pip dependency): sessions, │
-│              harness adapters, cloud sandboxes, │
-│              policies, real-time collaboration  │
-└─────────────────────────────────────────────────┘
+one sentence ─▶ Session (chat IS the workspace)      ─▶ Artifacts
+                ├─ worker agent drafts files live        ├─ v1, v2, …
+                ├─ teammates & reviewer agent chime in   ├─ notes + session links
+                └─ board: In progress / Waiting / Settled└─ Continue working
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the artifact model and
-review-loop design, and [skills/CURATION.md](skills/CURATION.md) for the
-skills sourcing policy.
+Docs: [SPEC](docs/SPEC.md) · [POSITIONING](docs/POSITIONING.md) (object
+model & red lines) · [ROADMAP](docs/ROADMAP.md) ·
+[skills curation](skills/CURATION.md)
 
 ## Status
 
-Pre-alpha. The v0 milestone is the minimal loop:
-
-1. Dispatch a task to a cowork agent (any harness).
-2. Agent produces a Markdown artifact → auto-submitted as a change request.
-3. Reviewer sees a semantic diff + change summary, comments inline.
-4. Feedback re-enters the original session; agent revises.
-5. Approve → version merges; policy gates enforce who must sign off.
-
-Markdown-first by design (like git was text-first). Office formats arrive
-via skills as import/export boundaries.
+Pre-alpha. The chat-first UX is fully explorable as a mock-backed
+prototype in [web/](web/README.md) (`npm run dev`, or the future
+`--demo` mode); the real omnigent-backed engine is milestone M0 in the
+[roadmap](docs/ROADMAP.md). Architecture (M0+): TypeScript monorepo —
+Hono server + Next.js web + shared core + CLI ([server/](server/README.md)).
 
 ## License
 
