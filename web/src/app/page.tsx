@@ -62,8 +62,8 @@ export default function HomePage() {
             ))}
           </div>
 
-          <Picker label="agent" value={harness} options={HARNESSES} onSelect={(v) => setHarness(v as Harness)} mono />
           <Picker label="project" value={projectId} options={projects.map((p) => p.id)} onSelect={setProjectId} />
+          <Picker label="agent" value={harness} options={HARNESSES} onSelect={(v) => setHarness(v as Harness)} mono />
 
           <Button onClick={send} className="ml-auto">
             Send

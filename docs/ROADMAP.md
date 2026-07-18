@@ -20,22 +20,46 @@ never shows them:
 
 | Internal (API/code) | UI says |
 |---|---|
-| Artifact | **Doc** |
+| Artifact | **Doc** for text artifacts; the sidebar library of all outputs (docs, datasets, decks…) is called **Artifacts** |
 | ArtifactVersion / proposed version | **Draft 1, Draft 2…** (approved → current version) |
 | ChangeRequest | **Review** — the agent *assigns* its draft to a reviewer (defaults to the task owner; can be anyone, including yourself) |
 | CR states open / changes_requested / approved | **Needs your review / Changes requested / Approved** |
 | Reviewer actions | **Approve · Request changes · Comment** — nothing else |
 
 Layout decisions: the app is a Cowork-style **shell** — a persistent
-sidebar (New · Home · Projects · Docs · Reviews · Agents · Skills, then
-pinned projects with their recent sessions, user footer) around a **Home**
-entry: greeting headline, a prompt box with a Chat/Cowork mode toggle and
-an agent picker, and an Active list below. Work lives under
-**Project → Board / List** toggle views. The review page is three
-layers max — status line, a "What changed" card (≤3 bullets, agent's own
-flagged doubts included), then the draft itself — with the three actions
-fixed at the bottom. A reviewer must be able to pick a button after reading
-three lines.
+sidebar (New · Home · Projects · **Artifacts** (library of ALL outputs;
+docs are one kind) · Reviews · Agents · Skills, then pinned projects with
+their recent sessions, user footer) around a **Home** entry: greeting
+headline, a prompt box with a Chat/Cowork mode toggle and pickers ordered
+**project first, then agent** (the project determines context and likely
+routing; the agent is a refinement), and an Active list below.
+Navigation is layered with a back path at every step (breadcrumbs):
+**Projects → projects overview → one project → Board / List → item**.
+The review page is three layers max — status line, a "What changed" card
+(≤3 bullets, agent's own flagged doubts included), then the draft itself —
+with the three actions fixed at the bottom. A reviewer must be able to
+pick a button after reading three lines.
+
+### Open design problem — artifact preview & the two edit channels
+
+The hardest interaction in the product: the reviewer needs, on one
+surface, (a) a faithful **preview** of the artifact, (b) **inline manual
+edits** (typos, phrasing — round-tripping these through the agent is
+ceremony), and (c) **Request changes** (substantive work goes back to the
+warm session). Direction decided 2026-07-18:
+
+- The version chain is the single source of truth. A human inline edit is
+  not a second system — it is a human-authored amendment on the chain,
+  attributed and visible in history ("Draft 2 = agent revision + 3 inline
+  edits by richard"), merged on Approve. GitHub analogy: maintainer
+  pushing directly to the PR branch vs. requesting changes.
+- Rule of thumb surfaced in UI: light touch → edit inline; meaning-level →
+  send back to the agent (it has the context and absorbs the ceremony).
+- Preview, diff, and edit are three modes of ONE renderer — never two
+  views that can disagree. This is why v0 is Markdown-only; rich-format
+  preview (docx-grade) waits for M3.
+- Staging: M1 ships read-only preview + Request changes (today's shape);
+  M2 adds inline editing with authorship; M3 rich formats.
 
 Frontend stack (for the real `web/` app, M0/M1): Next.js/React +
 **shadcn/ui + Vercel AI Elements** for components. The Vercel AI SDK's
@@ -112,6 +136,12 @@ non-Markdown artifacts.
 - Policy gates v1: `require_approval(kind, approvers, count)`; wire into
   omnigent guardrails; audit log of who approved what.
 - Board v2: filters, per-artifact swimlanes, CR state on cards.
+- IA depth: projects overview page (Projects → list of projects → board),
+  Artifacts library in the sidebar, breadcrumb/back at every level.
+- Task attributes v1: assignee, labels, due date on tasks (Asana/Linear
+  basics — assignee needs multiplayer, hence M1 not M0).
+- Agents page v1: per-harness auth status + API key entry + default model
+  pick (surfacing omnigent's config, not reinventing it).
 - Skills bundle v1: first curated batch through the CURATION.md checklist
   (target ~10 skills), published as the installable default set.
 - Install story: one-command self-host (docker compose or `uvx`), quickstart
@@ -134,6 +164,15 @@ reality.
 - Notifications (Slack/email: "CR waiting on you") — meet reviewers where
   they are instead of asking them to poll a board.
 - Multi-artifact change requests (one task → brief + dataset).
+- Inline manual editing on the review surface, with authorship on the
+  version chain (see the open design problem above) — the co-editing
+  milestone.
+- Custom task attributes / fields (Linear-style), saved views.
+- Agent routing v1: per-project rules for "which work goes to which
+  agent" (task kind → harness/model), plus an **"omnigent (auto)"**
+  meta-agent option in the picker — an orchestrator (polly-pattern) that
+  routes across all configured agents by itself. The routing config UI is
+  the visible face of omnigent's policy/orchestration layer.
 
 Exit: diff eval ≥ agreed bar on the golden set; one team runs a real
 workflow (e.g. weekly research brief) end-to-end for a month.
@@ -148,6 +187,8 @@ workflow (e.g. weekly research brief) end-to-end for a month.
   server-side, reviewers stay in the web app.
 - Workflow-level skills program: eval harness opens to community
   contributions; first-party workflow skills only where evals prove them.
+- Rich-format artifact preview (docx/pptx-grade rendering) on the review
+  surface, completing the one-renderer preview/diff/edit model.
 - Upstreaming: extension points we've patched into omnigent land as
   accepted PRs, shrinking our fork delta toward zero.
 
