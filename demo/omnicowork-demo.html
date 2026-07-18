@@ -1,0 +1,601 @@
+<title>OmniCowork — the loop in 60 seconds</title>
+<style>
+  :root {
+    --bg: #F4F6F5; --panel: #FFFFFF; --panel2: #EDF0EF; --line: #DCE1DF;
+    --ink: #1C2422; --ink2: #55605C; --ink3: #8A948F;
+    --act: #2E56C9; --act-bg: #E8EDFB;
+    --agent: #B4741E; --agent-bg: #FBF3E4;
+    --good: #1E7A52; --good-bg: #E4F2EA;
+    --crit: #B94A3E; --crit-bg: #F9E9E6;
+    --add-bg: #DDF0E4; --add-ink: #175C3F;
+    --del-bg: #F6E3E0; --del-ink: #8F3A30;
+    --shadow: 0 1px 3px rgba(20,30,26,.08), 0 8px 24px rgba(20,30,26,.06);
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #101614; --panel: #18201D; --panel2: #1F2925; --line: #2A3530;
+    --ink: #E6ECE9; --ink2: #9FACA6; --ink3: #6E7B75;
+    --act: #7C97F2; --act-bg: #1D2740;
+    --agent: #E2A84E; --agent-bg: #2E2410;
+    --good: #58B98C; --good-bg: #16301F;
+    --crit: #D98276; --crit-bg: #38201C;
+    --add-bg: #1B3326; --add-ink: #8FD3AE;
+    --del-bg: #3A231F; --del-ink: #E09A8D;
+    --shadow: 0 1px 3px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }}
+  :root[data-theme="light"] {
+    --bg: #F4F6F5; --panel: #FFFFFF; --panel2: #EDF0EF; --line: #DCE1DF;
+    --ink: #1C2422; --ink2: #55605C; --ink3: #8A948F;
+    --act: #2E56C9; --act-bg: #E8EDFB;
+    --agent: #B4741E; --agent-bg: #FBF3E4;
+    --good: #1E7A52; --good-bg: #E4F2EA;
+    --crit: #B94A3E; --crit-bg: #F9E9E6;
+    --add-bg: #DDF0E4; --add-ink: #175C3F;
+    --del-bg: #F6E3E0; --del-ink: #8F3A30;
+    --shadow: 0 1px 3px rgba(20,30,26,.08), 0 8px 24px rgba(20,30,26,.06);
+  }
+  :root[data-theme="dark"] {
+    --bg: #101614; --panel: #18201D; --panel2: #1F2925; --line: #2A3530;
+    --ink: #E6ECE9; --ink2: #9FACA6; --ink3: #6E7B75;
+    --act: #7C97F2; --act-bg: #1D2740;
+    --agent: #E2A84E; --agent-bg: #2E2410;
+    --good: #58B98C; --good-bg: #16301F;
+    --crit: #D98276; --crit-bg: #38201C;
+    --add-bg: #1B3326; --add-ink: #8FD3AE;
+    --del-bg: #3A231F; --del-ink: #E09A8D;
+    --shadow: 0 1px 3px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  /* ================= shell ================= */
+  .shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+  @media (max-width: 760px) { .shell { grid-template-columns: 1fr; } .side { display: none; } }
+
+  .side { border-right: 1px solid var(--line); background: var(--panel);
+    padding: 14px 10px 12px; display: flex; flex-direction: column; gap: 2px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .side .logo { display: flex; align-items: center; gap: 8px; font-weight: 650;
+    font-size: 14px; padding: 4px 8px 12px; letter-spacing: -.01em; }
+  .logomark { width: 20px; height: 20px; border-radius: 6px; background: var(--ink);
+    display: grid; place-items: center; color: var(--bg); font-size: 10px; font-weight: 700; }
+  .newbtn { display: flex; align-items: center; gap: 8px; margin: 0 4px 10px;
+    padding: 8px 10px; border-radius: 8px; background: var(--panel2);
+    border: 1px solid var(--line); font-weight: 550; cursor: default; font-size: 13px; }
+  .nav { display: flex; flex-direction: column; }
+  .nitem { display: flex; align-items: center; gap: 9px; padding: 6px 10px;
+    border-radius: 7px; color: var(--ink2); font-size: 13px; cursor: default; }
+  .nitem .ic { width: 15px; text-align: center; opacity: .75; }
+  .nitem.active { background: var(--panel2); color: var(--ink); font-weight: 550; }
+  .nbadge { margin-left: auto; font-size: 10.5px; background: var(--act-bg); color: var(--act);
+    border-radius: 99px; padding: 1px 7px; font-weight: 600; }
+  .sechead { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--ink3); padding: 14px 10px 4px; }
+  .proj { padding: 5px 10px; font-size: 13px; color: var(--ink); display: flex; gap: 8px; align-items: center; }
+  .proj .ic { opacity: .6; }
+  .chats { display: flex; flex-direction: column; }
+  .chat { padding: 4px 10px 4px 32px; font-size: 12.5px; color: var(--ink2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 6px; }
+  .chat.current { color: var(--ink); background: var(--panel2); }
+  .side .foot { margin-top: auto; border-top: 1px solid var(--line); padding: 10px 8px 2px;
+    display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2); }
+  .avatar { width: 22px; height: 22px; border-radius: 99px; background: var(--act);
+    color: #fff; display: grid; place-items: center; font-size: 10.5px; font-weight: 650; }
+  .foot .env { margin-left: auto; font-size: 10px; color: var(--ink3); }
+
+  .main { padding: 22px 28px 130px; min-width: 0; }
+
+  /* ================= common ================= */
+  .screen { display: none; }
+  .screen.on { display: block; animation: rise .35s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .screen.on { animation: none; }
+    .pulse, .shimmer::after { animation: none !important; }
+  }
+  .badge { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; padding: 2px 7px;
+    border-radius: 5px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink2); }
+  .pill { font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 550; }
+  .pill.run { color: var(--agent); background: var(--agent-bg); }
+  .pill.wait { color: var(--act); background: var(--act-bg); }
+  .pill.done { color: var(--good); background: var(--good-bg); }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 99px; background: currentColor; margin-right: 5px; vertical-align: 1px; }
+  .pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .btn { font: 550 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    border-radius: 8px; padding: 9px 16px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  .btn:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  .btn.primary { background: var(--act); border-color: var(--act); color: #fff; }
+  .btn.danger { background: var(--crit-bg); border-color: transparent; color: var(--crit); }
+  .btn.approve { background: var(--good); border-color: var(--good); color: #fff; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+
+  /* ================= home ================= */
+  .home-hero { max-width: 660px; margin: 8vh auto 0; text-align: center; }
+  .home-hero h1 { font-family: Charter, Georgia, serif; font-weight: 500;
+    font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; margin: 0 0 26px; text-wrap: balance; }
+  .promptcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); text-align: left; }
+  .promptcard .input { padding: 18px 18px 8px; color: var(--ink); font-size: 14.5px; min-height: 52px; }
+  .promptcard .input .ph { color: var(--ink3); }
+  .promptrow { display: flex; align-items: center; gap: 8px; padding: 10px 12px 12px; }
+  .modes { display: flex; background: var(--panel2); border-radius: 8px; padding: 2px; }
+  .mode { font-size: 12px; padding: 5px 12px; border-radius: 6px; color: var(--ink2); }
+  .mode.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+  .agentpick { font-size: 12px; color: var(--ink2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; display: flex; gap: 6px; align-items: center; }
+  .agentpick b { font-family: ui-monospace, Menlo, monospace; font-weight: 600; font-size: 11.5px; color: var(--ink); }
+  .sendbtn { margin-left: auto; }
+  .home-active { max-width: 660px; margin: 34px auto 0; }
+  .home-active h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2); margin: 0 0 10px; }
+  .arow { display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .arow:last-child { border-bottom: 1px solid var(--line); }
+  .arow .t { flex: 1; }
+  .arow .when { color: var(--ink3); font-size: 12px; }
+
+  /* ================= project / board ================= */
+  .pagehead { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .pagehead h1 { font-size: 17px; margin: 0; letter-spacing: -.015em; }
+  .viewtoggle { display: flex; background: var(--panel2); border-radius: 8px; padding: 2px; }
+  .vt { font-size: 12px; padding: 5px 14px; border-radius: 6px; color: var(--ink2); cursor: pointer; }
+  .vt.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--ink2); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .count { font-size: 11px; background: var(--panel2); border-radius: 99px; padding: 1px 8px; color: var(--ink2); }
+  .cards { display: flex; flex-direction: column; gap: 10px; min-height: 90px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; }
+  .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .review-chip { font-size: 11px; color: var(--act); background: var(--act-bg);
+    border-radius: 6px; padding: 3px 8px; margin-top: 9px; display: none; font-weight: 550; }
+  .card.flipped .review-chip { display: inline-block; }
+  .ghost { opacity: .55; }
+  .listview { display: none; }
+  .listview table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .listview th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--ink3); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .listview td { padding: 10px; border-bottom: 1px solid var(--line); }
+  .board-mode-list .listview { display: block; }
+  .board-mode-list .cols { display: none; }
+
+  /* ================= review page ================= */
+  .rv-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 16px;
+    font-size: 13px; color: var(--ink2); }
+  .sessionchip { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
+    color: var(--agent); background: var(--agent-bg); border-radius: 99px; padding: 4px 12px; font-weight: 550; }
+  .panelbox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; max-width: 780px; }
+  .panelbox > header { padding: 9px 16px; border-bottom: 1px solid var(--line);
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink2);
+    display: flex; align-items: center; gap: 8px; background: var(--panel2); }
+  .panelbox > .body { padding: 16px; }
+  .wc { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; max-width: 62ch; }
+  .wc li { padding-left: 20px; position: relative; }
+  .wc li::before { content: "•"; position: absolute; left: 6px; color: var(--ink3); }
+  .wc li.doubt { background: var(--agent-bg); border-radius: 8px; padding: 8px 10px 8px 26px; }
+  .wc li.doubt::before { content: "!"; color: var(--agent); font-weight: 700; left: 11px; }
+  .doc { font-family: Charter, Georgia, "Times New Roman", serif; font-size: 15.5px; line-height: 1.65; max-width: 66ch; }
+  .doc h4 { font-size: 16px; margin: 18px 0 6px; }
+  .doc h4:first-child { margin-top: 0; }
+  .doc p { margin: 0 0 12px; }
+  .span-add { background: var(--add-bg); color: var(--add-ink); border-radius: 3px; padding: 0 2px; }
+  .span-del { background: var(--del-bg); color: var(--del-ink); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
+  .flagged { background: var(--agent-bg); border-bottom: 2px dotted var(--agent);
+    border-radius: 3px 3px 0 0; padding: 0 2px; cursor: default; }
+
+  .commentbox { display: none; margin: 10px 0 4px; max-width: 66ch; }
+  .commentbox.on { display: block; animation: rise .25s ease; }
+  .comment { background: var(--panel); border: 1px solid var(--act); border-radius: 10px;
+    padding: 12px 14px; box-shadow: var(--shadow);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13.5px; }
+  .comment .who { font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+  .comment .who span { color: var(--ink3); font-weight: 400; }
+
+  .agentstrip { display: none; align-items: center; gap: 12px; background: var(--agent-bg);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
+    color: var(--agent); font-weight: 550; font-size: 13px; max-width: 780px; }
+  .agentstrip.on { display: flex; animation: rise .25s ease; }
+  .shimmer { position: relative; flex: 1; height: 4px; background: color-mix(in srgb, var(--agent) 20%, transparent);
+    border-radius: 99px; overflow: hidden; }
+  .shimmer::after { content: ""; position: absolute; inset: 0; width: 40%;
+    background: var(--agent); border-radius: 99px; animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  .resubnote { border-left: 3px solid var(--good); background: var(--good-bg);
+    padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 13px; max-width: 62ch; }
+
+  .actionbar { position: sticky; bottom: 86px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: var(--shadow); padding: 12px 16px; max-width: 780px;
+    display: flex; align-items: center; gap: 10px; }
+  .actionbar .note { font-size: 11.5px; color: var(--ink3); margin-left: auto; }
+
+  /* ================= history ================= */
+  .timeline { display: flex; flex-direction: column; max-width: 640px; }
+  .ver { display: grid; grid-template-columns: 26px 1fr; gap: 12px; }
+  .rail { display: flex; flex-direction: column; align-items: center; }
+  .node { width: 12px; height: 12px; border-radius: 99px; border: 3px solid var(--line); background: var(--panel); margin-top: 4px; }
+  .node.head { border-color: var(--good); background: var(--good); }
+  .rail .stem { flex: 1; width: 2px; background: var(--line); }
+  .ver .vbody { padding-bottom: 26px; }
+  .vtag { font-weight: 650; font-size: 13px; }
+  .headtag { font-size: 10.5px; color: var(--good); background: var(--good-bg);
+    padding: 2px 8px; border-radius: 99px; margin-left: 8px; font-weight: 600; letter-spacing: .04em; }
+  .vmeta { font-size: 12px; color: var(--ink3); margin: 2px 0 6px; }
+  .vsum { font-size: 13.5px; color: var(--ink2); max-width: 58ch; }
+  .endcard { margin-top: 26px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: var(--shadow); padding: 22px 24px; max-width: 640px; }
+  .endcard h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: -.01em; }
+  .endcard p { margin: 0 0 14px; color: var(--ink2); max-width: 58ch; }
+
+  /* ================= guide ================= */
+  .guide { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel);
+    border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgba(0,0,0,.06); z-index: 5; }
+  .guide .inner { max-width: 1100px; margin: 0 auto; padding: 13px 20px;
+    display: flex; align-items: center; gap: 16px; }
+  .stepnum { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--ink3); white-space: nowrap; }
+  .narr { flex: 1; font-size: 13.5px; }
+  .progress { display: flex; gap: 4px; }
+  .tick { width: 16px; height: 4px; border-radius: 99px; background: var(--line); }
+  .tick.onn { background: var(--act); }
+
+  .hot { position: relative; cursor: pointer; }
+  .hot::before { content: ""; position: absolute; inset: -5px; border: 2px solid var(--act);
+    border-radius: 12px; pointer-events: none; animation: ring 1.6s ease-in-out infinite; }
+  @keyframes ring { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .hot::before { animation: none; } }
+  span.hot::before, button.hot::before { border-radius: 8px; inset: -4px; }
+
+  .intro { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 10; }
+  .intro .card2 { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 32px 36px; max-width: 440px; }
+  .intro h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.02em; }
+  .intro .tag { font-size: 13px; color: var(--ink2); margin: 0 0 18px; }
+  .intro ol { margin: 0 0 20px; padding-left: 20px; color: var(--ink2); font-size: 13.5px; }
+  .intro li { margin-bottom: 4px; }
+  .hidden { display: none !important; }
+</style>
+
+<div class="intro" id="intro">
+  <div class="card2">
+    <h1>OmniCowork</h1>
+    <p class="tag">Open-source multiplayer cowork — self-hosted, any agent, built-in version control. The loop, in 60 seconds.</p>
+    <ol>
+      <li>Describe the work, pick an agent, send</li>
+      <li>The agent assigns you its draft for review</li>
+      <li>One comment → the <b>same warm session</b> revises</li>
+      <li>Approve → versioned. That's it.</li>
+    </ol>
+    <button class="btn primary" id="startBtn">Start the demo</button>
+  </div>
+</div>
+
+<div class="shell">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="side">
+    <div class="logo"><span class="logomark">OC</span> OmniCowork</div>
+    <div class="newbtn">＋ New</div>
+    <nav class="nav">
+      <div class="nitem" data-nav="home" id="nav-home"><span class="ic">⌂</span> Home</div>
+      <div class="nitem" data-nav="board" id="nav-projects"><span class="ic">▤</span> Projects</div>
+      <div class="nitem"><span class="ic">▦</span> Docs</div>
+      <div class="nitem" id="nav-reviews"><span class="ic">✓</span> Reviews <span class="nbadge" id="revBadge">1</span></div>
+      <div class="nitem"><span class="ic">⛭</span> Agents</div>
+      <div class="nitem"><span class="ic">✦</span> Skills</div>
+    </nav>
+    <div class="sechead">Pinned</div>
+    <div class="proj"><span class="ic">▤</span> acme-research</div>
+    <div class="chats">
+      <div class="chat" id="sideChatBrief">Competitive brief: Linear &amp; Notion</div>
+      <div class="chat">Q3 pricing sensitivity analysis</div>
+      <div class="chat">Weekly metrics digest</div>
+    </div>
+    <div class="proj"><span class="ic">▤</span> growth-plan</div>
+    <div class="chats"><div class="chat">ICP interview synthesis</div></div>
+    <div class="foot">
+      <span class="avatar">R</span> richard
+      <span class="env mono">self-hosted</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ============ HOME ============ -->
+    <section class="screen" id="scr-home">
+      <div class="home-hero">
+        <h1>What should we work on, Richard?</h1>
+        <div class="promptcard">
+          <div class="input">Write a one-page competitive brief on agent features in Linear &amp; Notion.</div>
+          <div class="promptrow">
+            <div class="modes"><span class="mode">Chat</span><span class="mode on">Cowork</span></div>
+            <div class="agentpick">agent <b>claude-code</b> ▾</div>
+            <div class="agentpick">project <b style="font-family:inherit">acme-research</b> ▾</div>
+            <button class="btn primary sendbtn" id="sendBtn">Send</button>
+          </div>
+        </div>
+      </div>
+      <div class="home-active">
+        <h2>Active</h2>
+        <div class="arow"><span class="badge">pi</span><span class="t">Q3 pricing sensitivity analysis</span>
+          <span class="pill run"><span class="dot pulse"></span>in progress</span><span class="when">12m</span></div>
+        <div class="arow"><span class="badge">codex</span><span class="t">Weekly metrics digest — Draft 1</span>
+          <span class="pill wait">needs your review</span><span class="when">1h</span></div>
+      </div>
+    </section>
+
+    <!-- ============ PROJECT BOARD ============ -->
+    <section class="screen" id="scr-board">
+      <div class="pagehead">
+        <h1>acme-research</h1>
+        <div class="viewtoggle">
+          <span class="vt on" id="vtBoard">Board</span><span class="vt" id="vtList">List</span>
+        </div>
+      </div>
+      <div id="boardWrap">
+        <div class="cols">
+          <div class="col">
+            <h2>In progress <span class="count" id="runCount">2</span></h2>
+            <div class="cards" id="runningCol">
+              <div class="card" id="heroCard">
+                <h3>Competitive brief: agent features in Linear &amp; Notion</h3>
+                <div class="meta">
+                  <span class="badge">claude-code</span>
+                  <span class="pill run" id="heroPill"><span class="dot pulse"></span>in progress</span>
+                </div>
+                <span class="review-chip">Draft 1 · assigned to you</span>
+              </div>
+              <div class="card ghost">
+                <h3>Q3 pricing sensitivity analysis</h3>
+                <div class="meta"><span class="badge">pi</span>
+                  <span class="pill run"><span class="dot pulse"></span>in progress</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col">
+            <h2>Needs your review <span class="count" id="waitCount">1</span></h2>
+            <div class="cards" id="waitCol">
+              <div class="card ghost">
+                <h3>Weekly metrics digest</h3>
+                <div class="meta"><span class="badge">codex</span>
+                  <span class="pill wait">Draft 1</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="col">
+            <h2>Approved <span class="count">1</span></h2>
+            <div class="cards">
+              <div class="card ghost">
+                <h3>Onboarding doc refresh</h3>
+                <div class="meta"><span class="badge">claude-code</span>
+                  <span class="pill done">v3 current</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="listview">
+          <table>
+            <thead><tr><th>Doc</th><th>Agent</th><th>Status</th></tr></thead>
+            <tbody id="listBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ REVIEW ============ -->
+    <section class="screen" id="scr-review">
+      <div class="pagehead">
+        <h1>Competitive brief: agent features in Linear &amp; Notion</h1>
+        <span class="pill wait" id="rvState">Draft 1 · needs your review</span>
+      </div>
+      <div class="rv-status">
+        <span class="sessionchip" id="sessChip"><span class="dot pulse"></span>from session 142 · claude-code · still warm</span>
+        <span>→ assigned to <b>you</b></span>
+      </div>
+
+      <div class="agentstrip" id="agentStrip">
+        <span>Session 142 woke up — revising with your comment in context…</span>
+        <span class="shimmer"></span>
+      </div>
+
+      <div class="panelbox">
+        <header>What changed <span style="text-transform:none;letter-spacing:0;color:var(--ink3)" id="wcVer">· Draft 1 (new doc)</span></header>
+        <div class="body">
+          <ul class="wc" id="wcList">
+            <li>New 3-section brief: positioning, integration models, and the execution-layer gap. Thesis: <b>both own the task layer; neither owns execution.</b></li>
+            <li>2 claims, both quoted with sources. No numbers were computed.</li>
+            <li class="doubt" id="doubtItem"><b>The agent isn't sure about one figure</b> — a Linear adoption stat it couldn't trace to a primary source. Highlighted in the draft below.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panelbox">
+        <header>Draft <span id="verLabel" style="text-transform:none;letter-spacing:0">1</span></header>
+        <div class="body">
+          <div class="doc">
+            <h4>Integration models</h4>
+            <p>Notion treats external agents as workspace members: @-mention them in a page, or hand a database task off directly. Linear keeps the human as primary assignee and adds the agent as a contributor, so accountability never transfers to automation.</p>
+            <p id="claimPara">
+              <span id="claimV1">Community reporting suggests agent-assigned issues in Linear grew <span class="flagged" id="flagSpan">62% quarter over quarter</span>.</span><span id="claimV2" class="hidden"><span class="span-del">Community reporting suggests agent-assigned issues in Linear grew 62% quarter over quarter.</span> <span class="span-add">Linear has published no adoption figures; the widely-quoted “62% QoQ” claim traces to an unsourced forum post, so it is omitted here.</span></span>
+              Both vendors expose an API for custom agents, but neither surfaces where the agent runs, what it costs, or which tools it touched.
+            </p>
+          </div>
+
+          <div class="commentbox" id="commentBox">
+            <div class="comment">
+              <div class="who">richard <span>· on “62% quarter over quarter”</span></div>
+              <div>Where does 62% come from? Primary source or cut it.</div>
+            </div>
+          </div>
+
+          <div class="resubnote hidden" id="resubNote">
+            <b>Draft 2 note:</b> traced the 62% figure to a forum post with no underlying source; removed it and said so explicitly. Nothing else touched.
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <button class="btn approve" id="approveBtn" disabled>Approve</button>
+        <button class="btn danger" id="reqBtn" disabled>Request changes</button>
+        <button class="btn" disabled>Comment</button>
+        <span class="note">external-facing docs need 1 approval</span>
+      </div>
+    </section>
+
+    <!-- ============ HISTORY ============ -->
+    <section class="screen" id="scr-history">
+      <div class="pagehead" style="margin-bottom:20px">
+        <h1>Competitive brief: agent features in Linear &amp; Notion</h1>
+        <span class="pill done">approved</span>
+      </div>
+      <div class="timeline">
+        <div class="ver">
+          <div class="rail"><div class="node head"></div><div class="stem"></div></div>
+          <div class="vbody">
+            <span class="vtag">Draft 2</span><span class="headtag">CURRENT</span>
+            <div class="vmeta">approved by richard · session 142 · claude-code · just now</div>
+            <div class="vsum">Removed the unverified 62% adoption claim after review; replaced with an explicit no-published-data statement. One change, scoped to the reviewed sentence.</div>
+          </div>
+        </div>
+        <div class="ver">
+          <div class="rail"><div class="node"></div></div>
+          <div class="vbody">
+            <span class="vtag">Draft 1</span>
+            <div class="vmeta">from session 142 · superseded</div>
+            <div class="vsum">Initial 3-section brief. The agent flagged one figure it couldn't verify.</div>
+          </div>
+        </div>
+      </div>
+      <div class="endcard">
+        <h2>That's the loop.</h2>
+        <p>The agent absorbed all the ceremony — drafts, the review assignment, the revision note. You read three lines, clicked one sentence, typed one comment, pressed Approve. The revision happened in the <b>same warm session</b>, not a restarted task.</p>
+        <button class="btn primary" id="replayBtn">Replay</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="guide">
+  <div class="inner">
+    <span class="stepnum" id="stepnum">1 / 8</span>
+    <span class="narr" id="narr"></span>
+    <div class="progress" id="prog"></div>
+    <button class="btn primary" id="nextBtn">Next</button>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const screens = { home: $("scr-home"), board: $("scr-board"), review: $("scr-review"), history: $("scr-history") };
+  const navMap = { home: "nav-home", board: "nav-projects", review: "nav-reviews", history: "nav-projects" };
+
+  const steps = [
+    { screen: "home", narr: "Home. Describe the work, pick the mode (Cowork), pick ANY agent and a project — then send.", hot: "sendBtn" },
+    { screen: "board", narr: "The project's board (there's a List view too). Two agents from two vendors are working side by side.", next: true },
+    { screen: "board", narr: "The brief is done — the agent assigned you Draft 1 for review. Click the card.", enter: boardFlip, hot: "heroCard" },
+    { screen: "review", narr: "The review. Three lines under “What changed” — including the agent's own doubt about one figure. That's all you need to read.", next: true },
+    { screen: "review", narr: "The doubtful figure is highlighted in the draft. Click it.", hot: "flagSpan" },
+    { screen: "review", narr: "Your comment is attached to that sentence. Send it back — Request changes.", enter: showComment, hot: "reqBtn" },
+    { screen: "review", narr: "No new task, no re-briefing: session 142 wakes up with your comment and its full context…", enter: agentRevise },
+    { screen: "review", narr: "Draft 2: only the flagged sentence changed, and the note answers your comment. Approve.", hot: "approveBtn" },
+    { screen: "history", narr: "Approved. Draft 2 is current, Draft 1 kept with its summary. Version control for knowledge work.", end: true },
+  ];
+  let i = -1, hotEl = null;
+
+  function show(idx) {
+    i = idx; const s = steps[i];
+    for (const k in screens) screens[k].classList.toggle("on", k === s.screen);
+    document.querySelectorAll(".nitem").forEach(n => n.classList.remove("active"));
+    $(navMap[s.screen]).classList.add("active");
+    $("sideChatBrief").classList.toggle("current", s.screen === "review" || s.screen === "history");
+    $("stepnum").textContent = (i + 1) + " / " + steps.length;
+    $("narr").textContent = s.narr;
+    $("prog").innerHTML = steps.map((_, j) => `<span class="tick${j <= i ? " onn" : ""}"></span>`).join("");
+    if (hotEl) { hotEl.classList.remove("hot"); hotEl = null; }
+    $("nextBtn").classList.toggle("hidden", !s.next && !s.end);
+    $("nextBtn").textContent = s.end ? "Replay" : "Next";
+    if (s.enter) s.enter();
+    if (s.hot) {
+      hotEl = $(s.hot);
+      hotEl.disabled = false;
+      hotEl.classList.add("hot");
+      hotEl.addEventListener("click", advanceOnce, { once: true });
+    }
+  }
+  function advanceOnce() {
+    const s = steps[i];
+    if (s.hot === "reqBtn") requestChanges();
+    if (s.hot === "approveBtn") approve();
+    show(i + 1);
+  }
+  $("nextBtn").addEventListener("click", () => {
+    if (steps[i].end) return location.reload();
+    show(i + 1);
+  });
+  $("replayBtn").addEventListener("click", () => location.reload());
+  $("startBtn").addEventListener("click", () => { $("intro").classList.add("hidden"); show(0); });
+
+  /* board/list toggle (freely clickable) */
+  $("vtBoard").addEventListener("click", () => setView(false));
+  $("vtList").addEventListener("click", () => setView(true));
+  function setView(list) {
+    $("boardWrap").parentElement.classList.toggle("board-mode-list", list);
+    $("scr-board").classList.toggle("board-mode-list", list);
+    $("vtBoard").classList.toggle("on", !list);
+    $("vtList").classList.toggle("on", list);
+    if (list) renderList();
+  }
+  function renderList() {
+    const flipped = $("heroCard").classList.contains("flipped");
+    $("listBody").innerHTML = [
+      ["Competitive brief: Linear & Notion", "claude-code", flipped ? '<span class="pill wait">Draft 1 · yours to review</span>' : '<span class="pill run">in progress</span>'],
+      ["Q3 pricing sensitivity analysis", "pi", '<span class="pill run">in progress</span>'],
+      ["Weekly metrics digest", "codex", '<span class="pill wait">Draft 1</span>'],
+      ["Onboarding doc refresh", "claude-code", '<span class="pill done">v3 current</span>'],
+    ].map(r => `<tr><td>${r[0]}</td><td><span class="badge">${r[1]}</span></td><td>${r[2]}</td></tr>`).join("");
+  }
+
+  function boardFlip() {
+    const card = $("heroCard");
+    card.classList.add("flipped");
+    $("heroPill").className = "pill wait";
+    $("heroPill").textContent = "needs your review";
+    $("waitCol").prepend(card);
+    $("runCount").textContent = "1";
+    $("waitCount").textContent = "2";
+    $("revBadge").textContent = "2";
+    renderList();
+  }
+  function showComment() { $("commentBox").classList.add("on"); }
+  function requestChanges() {
+    $("rvState").textContent = "changes requested";
+    $("rvState").className = "pill run";
+    $("reqBtn").disabled = true;
+  }
+  function agentRevise() {
+    $("agentStrip").classList.add("on");
+    $("nextBtn").classList.add("hidden");
+    setTimeout(() => {
+      $("agentStrip").classList.remove("on");
+      $("claimV1").classList.add("hidden");
+      $("claimV2").classList.remove("hidden");
+      $("resubNote").classList.remove("hidden");
+      $("verLabel").textContent = "2";
+      $("wcVer").textContent = "· Draft 2 vs Draft 1";
+      $("wcList").innerHTML = "<li><b>1 claim removed</b> — the unverified adoption stat, replaced with an explicit no-published-data statement.</li><li>No other meaning-level changes. Sections untouched.</li>";
+      $("rvState").textContent = "Draft 2 · needs your review";
+      $("rvState").className = "pill wait";
+      show(7);
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 400 : 2200);
+  }
+  function approve() {
+    $("revBadge").textContent = "1";
+  }
+</script>
