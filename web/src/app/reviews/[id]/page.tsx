@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Crumbs } from "@/components/crumbs";
 import { useStore } from "@/lib/store";
 import { HarnessBadge, StatePill } from "@/components/bits";
-import type { Block, Review, Segment, Session } from "@/lib/domain";
+import type { Amendment, Block, Segment, Session } from "@/lib/domain";
 import { cn } from "@/lib/utils";
+import { Pencil } from "lucide-react";
 
 export default function ReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,9 +26,11 @@ export default function ReviewPage() {
 
   const [anchor, setAnchor] = useState<string | null>(null);
   const [comment, setComment] = useState("Where does this come from? Primary source or cut it.");
+  const [editing, setEditing] = useState<number | null>(null);
 
   const busy = review.status === "revising";
   const approved = review.status === "approved";
+  const readOnly = busy || approved;
 
   function sendBack() {
     if (!anchor) return;
@@ -35,7 +39,7 @@ export default function ReviewPage() {
   }
   function approve() {
     store.approve(review!.id);
-    router.push(`/docs/${doc.id}`);
+    router.push(`/artifacts/${doc.id}`);
   }
 
   return (
@@ -43,6 +47,13 @@ export default function ReviewPage() {
       <div className="flex max-w-3xl flex-col gap-4">
         {/* layer 1: status */}
         <div>
+          <Crumbs
+            items={[
+              { label: "Projects", href: "/projects" },
+              { label: doc.projectId, href: `/projects/${doc.projectId}` },
+              { label: `Review · Draft ${review.draftN}` },
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-lg font-semibold tracking-tight">{doc.title}</h1>
             <StatePill
@@ -51,12 +62,7 @@ export default function ReviewPage() {
             />
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium",
-                "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              )}
-            >
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
               {session.status === "working" && <span className="size-1.5 animate-pulse rounded-full bg-current" />}
               from session {session.id} · {session.harness} · {session.status === "idle" ? "closed" : "still warm"}
             </span>
@@ -93,16 +99,38 @@ export default function ReviewPage() {
                 {w.text}
               </li>
             ))}
+            {draft.amendments.length > 0 && (
+              <li className="rounded-lg bg-sky-50 px-3 py-2 text-sky-900 dark:bg-sky-950 dark:text-sky-200">
+                ✎ {draft.amendments.length} inline edit{draft.amendments.length > 1 ? "s" : ""} by richard — merged on
+                approve.
+              </li>
+            )}
           </ul>
         </Card>
 
         {/* layer 3: the draft */}
         <Card className="overflow-hidden">
-          <header className="border-b bg-muted/50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <header className="flex items-center border-b bg-muted/50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Draft {draft.n}
+            {!readOnly && (
+              <span className="ml-auto normal-case tracking-normal text-muted-foreground/80">
+                hover a paragraph to edit it yourself · click the highlight to send it back
+              </span>
+            )}
           </header>
           <div className="p-5">
-            <DraftBody blocks={draft.blocks} onFlagClick={approved || busy ? undefined : (t) => setAnchor(t)} />
+            <DraftBody
+              blocks={draft.blocks}
+              amendments={draft.amendments}
+              editing={editing}
+              onEditStart={readOnly ? undefined : setEditing}
+              onEditSave={(idx, text) => {
+                store.inlineEdit(review!.id, idx, text);
+                setEditing(null);
+              }}
+              onEditCancel={() => setEditing(null)}
+              onFlagClick={readOnly ? undefined : (t) => setAnchor(t)}
+            />
 
             {(anchor || review.comment) && (
               <Card className="mt-4 max-w-xl border-primary/50 p-3.5 text-[13px] shadow-sm">
@@ -152,7 +180,7 @@ export default function ReviewPage() {
         )}
         {approved && (
           <div className="text-sm text-muted-foreground">
-            Approved — <Link className="underline" href={`/docs/${doc.id}`}>view the doc&apos;s history</Link>.
+            Approved — <Link className="underline" href={`/artifacts/${doc.id}`}>view the artifact&apos;s history</Link>.
           </div>
         )}
       </div>
@@ -162,22 +190,96 @@ export default function ReviewPage() {
   );
 }
 
-function DraftBody({ blocks, onFlagClick }: { blocks: Block[]; onFlagClick?: (text: string) => void }) {
+function DraftBody({
+  blocks,
+  amendments,
+  editing,
+  onEditStart,
+  onEditSave,
+  onEditCancel,
+  onFlagClick,
+}: {
+  blocks: Block[];
+  amendments: Amendment[];
+  editing: number | null;
+  onEditStart?: (idx: number) => void;
+  onEditSave: (idx: number, text: string) => void;
+  onEditCancel: () => void;
+  onFlagClick?: (text: string) => void;
+}) {
   return (
     <div className="max-w-[66ch] font-serif text-[15.5px] leading-[1.65]">
-      {blocks.map((b, i) =>
-        b.kind === "h" ? (
-          <h4 key={i} className="mb-1.5 mt-4 text-base font-semibold first:mt-0">
-            {b.text}
-          </h4>
-        ) : (
-          <p key={i} className="mb-3">
-            {b.segments.map((s, j) => (
-              <Seg key={j} s={s} onFlagClick={onFlagClick} />
-            ))}
-          </p>
-        )
-      )}
+      {blocks.map((b, i) => {
+        if (b.kind === "h")
+          return (
+            <h4 key={i} className="mb-1.5 mt-4 text-base font-semibold first:mt-0">
+              {b.text}
+            </h4>
+          );
+        const amendment = amendments.find((a) => a.blockIndex === i);
+        if (editing === i)
+          return (
+            <ParagraphEditor
+              key={i}
+              initial={amendment ? amendment.text : b.segments.map((s) => s.text).join("")}
+              onSave={(t) => onEditSave(i, t)}
+              onCancel={onEditCancel}
+            />
+          );
+        return (
+          <div key={i} className="group relative">
+            {onEditStart && (
+              <button
+                onClick={() => onEditStart(i)}
+                aria-label="Edit this paragraph"
+                className="absolute -right-8 top-0.5 hidden rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground group-hover:block"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+            )}
+            {amendment ? (
+              <p className="mb-3 rounded-sm bg-sky-50 px-1 dark:bg-sky-950/40">
+                {amendment.text}
+                <span className="ml-2 select-none rounded-full bg-sky-100 px-2 py-0.5 align-middle font-sans text-[10px] font-semibold text-sky-800 dark:bg-sky-900 dark:text-sky-200">
+                  edited by you
+                </span>
+              </p>
+            ) : (
+              <p className="mb-3">
+                {b.segments.map((s, j) => (
+                  <Seg key={j} s={s} onFlagClick={onFlagClick} />
+                ))}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ParagraphEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(initial);
+  return (
+    <div className="mb-3">
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} className="min-h-28 font-serif text-[15px]" />
+      <div className="mt-2 flex gap-2 font-sans">
+        <Button size="sm" onClick={() => onSave(text)}>
+          Save edit
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <span className="self-center text-[11px] text-muted-foreground">recorded as your edit, merged on approve</span>
+      </div>
     </div>
   );
 }

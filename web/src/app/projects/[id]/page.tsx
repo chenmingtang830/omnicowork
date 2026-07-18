@@ -5,8 +5,10 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Crumbs } from "@/components/crumbs";
 import { useStore } from "@/lib/store";
 import { HarnessBadge, StatePill } from "@/components/bits";
+import { TaskAttrChips, TaskMenu } from "@/components/task-menu";
 import type { Task, TaskState } from "@/lib/domain";
 
 const COLUMNS: { state: TaskState; title: string }[] = [
@@ -25,22 +27,25 @@ export default function ProjectPage() {
   const mine = tasks.filter((t) => t.projectId === id);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-4">
-        <h1 className="text-lg font-semibold tracking-tight">{project.name}</h1>
-        <div className="flex rounded-lg bg-muted p-0.5 text-xs">
-          {(["board", "list"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={
-                "rounded-md px-3.5 py-1.5 capitalize " +
-                (view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")
-              }
-            >
-              {v}
-            </button>
-          ))}
+    <div className="flex flex-col gap-4">
+      <div>
+        <Crumbs items={[{ label: "Projects", href: "/projects" }, { label: project.name }]} />
+        <div className="flex items-center gap-4">
+          <h1 className="text-lg font-semibold tracking-tight">{project.name}</h1>
+          <div className="flex rounded-lg bg-muted p-0.5 text-xs">
+            {(["board", "list"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={
+                  "rounded-md px-3.5 py-1.5 capitalize " +
+                  (view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")
+                }
+              >
+                {v}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -71,6 +76,10 @@ export default function ProjectPage() {
                 <TableHead>Doc</TableHead>
                 <TableHead>Agent</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Assignee</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Due</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -85,6 +94,12 @@ export default function ProjectPage() {
                   <TableCell>
                     <StatePill state={t.state} />
                   </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{t.assignee}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{t.priority}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{t.due ?? "—"}</TableCell>
+                  <TableCell>
+                    <TaskMenu task={t} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -96,8 +111,8 @@ export default function ProjectPage() {
 }
 
 function taskHref(t: Task): string | null {
-  if (t.reviewId) return `/reviews/${t.reviewId}`;
-  if (t.state === "approved" && t.docId) return `/docs/${t.docId}`;
+  if (t.reviewId && t.state !== "approved") return `/reviews/${t.reviewId}`;
+  if (t.state === "approved" && t.docId) return `/artifacts/${t.docId}`;
   return null;
 }
 
@@ -116,11 +131,15 @@ function TaskCard({ task }: { task: Task }) {
   const href = taskHref(task);
   const body = (
     <Card className={"p-3.5 shadow-sm " + (href ? "transition-colors hover:border-primary/40" : "opacity-80")}>
-      <h3 className="mb-2 text-[13.5px] font-semibold leading-snug tracking-tight">{task.title}</h3>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start gap-2">
+        <h3 className="flex-1 text-[13.5px] font-semibold leading-snug tracking-tight">{task.title}</h3>
+        <TaskMenu task={task} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <HarnessBadge name={task.harness} />
         <StatePill state={task.state} />
       </div>
+      <TaskAttrChips task={task} />
       {task.state === "needs_review" && (
         <div className="mt-2 inline-block rounded-md bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-300">
           Draft · assigned to you

@@ -9,6 +9,7 @@
 
 export type Harness = "claude-code" | "codex" | "pi";
 export const HARNESSES: Harness[] = ["claude-code", "codex", "pi"];
+export const AUTO_AGENT = "omnigent (auto)";
 
 export type Mark = "flag" | "add" | "del";
 export interface Segment {
@@ -19,21 +20,31 @@ export type Block =
   | { kind: "h"; text: string }
   | { kind: "p"; segments: Segment[] };
 
+/** A human inline edit on a draft block — attributed, merged on Approve. */
+export interface Amendment {
+  by: string;
+  blockIndex: number;
+  text: string;
+}
+
 export interface Draft {
   n: number;
   blocks: Block[];
-  /** "What changed" bullets; first `doubt: true` bullet is the agent's own flagged uncertainty. */
+  /** "What changed" bullets; `doubt: true` is the agent's own flagged uncertainty. */
   whatChanged: { text: string; doubt?: boolean }[];
   /** Draft ≥2: the agent's note answering the reviewer's comment. */
   note?: string;
+  amendments: Amendment[];
 }
+
+export type ArtifactKind = "doc" | "dataset" | "deck";
 
 export interface Doc {
   id: string;
   title: string;
   projectId: string;
+  kind: ArtifactKind;
   drafts: Draft[];
-  /** Draft number that is the approved/current version, if any. */
   currentDraft?: number;
 }
 
@@ -48,6 +59,11 @@ export interface Review {
 }
 
 export type TaskState = "in_progress" | "needs_review" | "approved";
+export type Priority = "none" | "low" | "medium" | "high" | "urgent";
+export const PRIORITIES: Priority[] = ["none", "low", "medium", "high", "urgent"];
+export const LABELS = ["research", "analysis", "internal", "external"];
+export const DUE_PRESETS = ["today", "tomorrow", "next week"];
+
 export interface Task {
   id: string;
   title: string;
@@ -58,6 +74,10 @@ export interface Task {
   reviewId?: number;
   sessionId: number;
   startedAgo: string;
+  assignee: string;
+  priority: Priority;
+  labels: string[];
+  due?: string;
 }
 
 export interface TranscriptMsg {
@@ -76,6 +96,23 @@ export interface Project {
   name: string;
 }
 
+/** Per-harness config surfaced from omnigent (mocked). */
+export interface AgentConfig {
+  harness: Harness;
+  connected: boolean;
+  authKind: "subscription" | "api-key" | "none";
+  apiKeyMasked?: string;
+  model: string;
+  models: string[];
+}
+
+/** "omnigent (auto)" routing rule: prompt keyword → harness. */
+export interface RoutingRule {
+  id: number;
+  match: string;
+  harness: Harness;
+}
+
 export const BRIEF_PROMPT =
   "Write a one-page competitive brief on agent features in Linear & Notion.";
 
@@ -89,6 +126,7 @@ const briefP1: Segment[] = [
 
 export const BRIEF_DRAFT_1: Draft = {
   n: 1,
+  amendments: [],
   blocks: [
     { kind: "h", text: "Integration models" },
     { kind: "p", segments: briefP1 },
@@ -117,6 +155,7 @@ export const BRIEF_DRAFT_1: Draft = {
 
 export const BRIEF_DRAFT_2: Draft = {
   n: 2,
+  amendments: [],
   blocks: [
     { kind: "h", text: "Integration models" },
     { kind: "p", segments: briefP1 },
@@ -172,9 +211,11 @@ export const SEED_DOCS: Doc[] = [
     id: "weekly-metrics",
     title: "Weekly metrics digest",
     projectId: "acme-research",
+    kind: "doc",
     drafts: [
       {
         n: 1,
+        amendments: [],
         blocks: [
           { kind: "h", text: "Highlights" },
           {
@@ -193,13 +234,33 @@ export const SEED_DOCS: Doc[] = [
     ],
   },
   {
+    id: "pricing-dataset",
+    title: "Pricing sensitivity dataset",
+    projectId: "acme-research",
+    kind: "dataset",
+    currentDraft: 1,
+    drafts: [
+      {
+        n: 1,
+        amendments: [],
+        blocks: [
+          { kind: "h", text: "Coverage" },
+          { kind: "p", segments: [{ text: "Cohort-level price/response table backing the Q3 analysis. 4,200 rows." }] },
+        ],
+        whatChanged: [{ text: "Initial extraction from billing exports; schema documented in the header row." }],
+      },
+    ],
+  },
+  {
     id: "onboarding-refresh",
     title: "Onboarding doc refresh",
     projectId: "acme-research",
+    kind: "doc",
     currentDraft: 3,
     drafts: [
       {
         n: 3,
+        amendments: [],
         blocks: [
           { kind: "h", text: "Overview" },
           { kind: "p", segments: [{ text: "Third revision of the onboarding guide, approved last week." }] },
@@ -212,9 +273,11 @@ export const SEED_DOCS: Doc[] = [
     id: "icp-synthesis",
     title: "ICP interview synthesis",
     projectId: "growth-plan",
+    kind: "doc",
     drafts: [
       {
         n: 1,
+        amendments: [],
         blocks: [
           { kind: "h", text: "Patterns" },
           { kind: "p", segments: [{ text: "Draft synthesis of the first six ICP interviews." }] },
@@ -240,6 +303,10 @@ export const SEED_TASKS: Task[] = [
     reviewId: 12,
     sessionId: 140,
     startedAgo: "1h",
+    assignee: "richard",
+    priority: "medium",
+    labels: ["internal"],
+    due: "today",
   },
   {
     id: "t-pricing",
@@ -249,6 +316,9 @@ export const SEED_TASKS: Task[] = [
     state: "in_progress",
     sessionId: 141,
     startedAgo: "12m",
+    assignee: "unassigned",
+    priority: "high",
+    labels: ["analysis"],
   },
   {
     id: "t-onboarding",
@@ -259,6 +329,9 @@ export const SEED_TASKS: Task[] = [
     docId: "onboarding-refresh",
     sessionId: 120,
     startedAgo: "6d",
+    assignee: "richard",
+    priority: "none",
+    labels: ["internal"],
   },
   {
     id: "t-icp",
@@ -269,5 +342,39 @@ export const SEED_TASKS: Task[] = [
     docId: "icp-synthesis",
     sessionId: 138,
     startedAgo: "3h",
+    assignee: "richard",
+    priority: "low",
+    labels: ["research"],
   },
+];
+
+export const SEED_AGENTS: AgentConfig[] = [
+  {
+    harness: "claude-code",
+    connected: true,
+    authKind: "subscription",
+    model: "opus-4.8",
+    models: ["opus-4.8", "sonnet-5", "haiku-4.5"],
+  },
+  {
+    harness: "codex",
+    connected: true,
+    authKind: "api-key",
+    apiKeyMasked: "sk-…4Qx2",
+    model: "gpt-5.3-codex",
+    models: ["gpt-5.3-codex", "gpt-5.3-mini"],
+  },
+  {
+    harness: "pi",
+    connected: false,
+    authKind: "none",
+    model: "gateway-default",
+    models: ["gateway-default", "any (gateway)"],
+  },
+];
+
+export const SEED_RULES: RoutingRule[] = [
+  { id: 1, match: "brief, research", harness: "claude-code" },
+  { id: 2, match: "digest, metrics", harness: "codex" },
+  { id: 3, match: "analysis, explore", harness: "pi" },
 ];

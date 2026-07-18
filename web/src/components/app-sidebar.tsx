@@ -36,8 +36,8 @@ export function AppSidebar() {
 
   const nav = [
     { href: "/", label: "Home", icon: Home },
-    { href: "/projects/acme-research", label: "Projects", icon: LayoutGrid },
-    { href: "/docs", label: "Docs", icon: FileText },
+    { href: "/projects", label: "Projects", icon: LayoutGrid },
+    { href: "/artifacts", label: "Artifacts", icon: FileText },
     { href: "/reviews", label: "Reviews", icon: CheckCircle2, badge: reviewsWaiting },
     { href: "/agents", label: "Agents", icon: Bot },
     { href: "/skills", label: "Skills", icon: Sparkles },

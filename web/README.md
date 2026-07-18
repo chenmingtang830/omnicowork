@@ -20,7 +20,14 @@ npm install
 npm run dev   # http://localhost:3000
 ```
 
-Walkthrough: Home → Send (prefilled brief) → project board (watch the card
-arrive in "Needs your review" ~3.5s later) → open it → click the highlighted
-figure → Request changes → watch the session rail wake → Approve → doc
-history.
+Walkthrough: Home → Send (prefilled brief; agent defaults to
+**omnigent (auto)** — routing rules on the Agents page pick the harness) →
+project board (card arrives in "Needs your review" ~3.5s later; edit task
+attributes via the ⋯ menu) → open the review → hover a paragraph to **edit
+it inline** (recorded as your amendment) or click the highlighted figure →
+Request changes → watch the session rail wake → Approve → artifact history
+(shows drafts AND your inline edits, attributed).
+
+Also explorable: /projects (overview with counts), /artifacts (library of
+all outputs), /agents (per-harness auth + model, and the omnigent (auto)
+routing-rule editor). Breadcrumbs everywhere; state resets on refresh.

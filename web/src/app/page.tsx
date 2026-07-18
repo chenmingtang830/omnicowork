@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown } from "lucide-react";
-import { BRIEF_PROMPT, HARNESSES, type Harness } from "@/lib/domain";
+import { AUTO_AGENT, BRIEF_PROMPT, HARNESSES, type Harness } from "@/lib/domain";
 import { useStore } from "@/lib/store";
 import { HarnessBadge, StatePill } from "@/components/bits";
 import Link from "next/link";
@@ -22,14 +22,14 @@ export default function HomePage() {
   const { projects, tasks, dispatchTask } = useStore();
   const [prompt, setPrompt] = useState(BRIEF_PROMPT);
   const [mode, setMode] = useState<"chat" | "cowork">("cowork");
-  const [harness, setHarness] = useState<Harness>("claude-code");
+  const [agentSel, setAgentSel] = useState<string>(AUTO_AGENT);
   const [projectId, setProjectId] = useState("acme-research");
 
   const active = tasks.filter((t) => t.state !== "approved").slice(0, 5);
 
   function send() {
     if (!prompt.trim()) return;
-    dispatchTask(prompt.trim(), projectId, harness);
+    dispatchTask(prompt.trim(), projectId, agentSel === AUTO_AGENT ? "auto" : (agentSel as Harness));
     router.push(`/projects/${projectId}`);
   }
 
@@ -63,7 +63,7 @@ export default function HomePage() {
           </div>
 
           <Picker label="project" value={projectId} options={projects.map((p) => p.id)} onSelect={setProjectId} />
-          <Picker label="agent" value={harness} options={HARNESSES} onSelect={(v) => setHarness(v as Harness)} mono />
+          <Picker label="agent" value={agentSel} options={[AUTO_AGENT, ...HARNESSES]} onSelect={setAgentSel} mono />
 
           <Button onClick={send} className="ml-auto">
             Send

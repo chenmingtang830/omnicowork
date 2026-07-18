@@ -2,10 +2,11 @@
 
 import { notFound, useParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
+import { Crumbs } from "@/components/crumbs";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-export default function DocHistoryPage() {
+export default function ArtifactHistoryPage() {
   const { id } = useParams<{ id: string }>();
   const { docs, reviews, sessions } = useStore();
   const doc = docs.find((d) => d.id === id);
@@ -14,14 +15,23 @@ export default function DocHistoryPage() {
   const versions = [...doc.drafts].sort((a, b) => b.n - a.n);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold tracking-tight">{doc.title}</h1>
-        {doc.currentDraft && (
-          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            approved
-          </span>
-        )}
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <div>
+        <Crumbs
+          items={[
+            { label: "Artifacts", href: "/artifacts" },
+            { label: doc.projectId, href: `/projects/${doc.projectId}` },
+            { label: doc.title },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-lg font-semibold tracking-tight">{doc.title}</h1>
+          {doc.currentDraft && (
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              approved
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col">
@@ -51,6 +61,8 @@ export default function DocHistoryPage() {
                   {isCurrent ? "approved by richard · " : ""}
                   {session ? `session ${session.id} · ${session.harness}` : "seeded"}
                   {!isCurrent && doc.currentDraft && doc.currentDraft > v.n ? " · superseded" : ""}
+                  {v.amendments.length > 0 &&
+                    ` · ${v.amendments.length} inline edit${v.amendments.length > 1 ? "s" : ""} by ${v.amendments[0].by}`}
                 </div>
                 <Card className="mt-2 p-3 text-[13px] text-muted-foreground">
                   {v.whatChanged.map((w, j) => (
@@ -60,6 +72,11 @@ export default function DocHistoryPage() {
                     </p>
                   ))}
                   {v.note && <p className="mt-1 text-emerald-700 dark:text-emerald-400">↳ {v.note}</p>}
+                  {v.amendments.map((am, j) => (
+                    <p key={`am-${j}`} className="mt-1 text-sky-700 dark:text-sky-400">
+                      ✎ ¶{am.blockIndex + 1} edited inline by {am.by}
+                    </p>
+                  ))}
                 </Card>
               </div>
             </div>
