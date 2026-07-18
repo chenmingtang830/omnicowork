@@ -1,0 +1,23 @@
+{
+  "name": "omnicowork",
+  "version": "0.1.0",
+  "description": "Open-source multiplayer cowork — self-hosted, any agent, built-in version control.",
+  "type": "module",
+  "bin": {
+    "omnicowork": "dist/index.js",
+    "ocw": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@omnicowork/core": "*",
+    "@omnicowork/server": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.4"
+  },
+  "license": "Apache-2.0"
+}

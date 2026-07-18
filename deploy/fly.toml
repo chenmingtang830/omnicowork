@@ -1,0 +1,22 @@
+app = "omnicowork"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "../Dockerfile"
+
+[env]
+  OC_ENGINE = "demo"
+
+[[services]]
+  internal_port = 3000
+  protocol = "tcp"
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+[[services]]
+  internal_port = 4400
+  protocol = "tcp"
+  [[services.ports]]
+    port = 4400
+    handlers = ["tls", "http"]

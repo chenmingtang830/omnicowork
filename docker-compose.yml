@@ -1,0 +1,28 @@
+# OmniCowork + omnigent, co-deployed (SPEC §5 cloud mode).
+# `docker compose up` → web on :3000, API on :4400, omnigent on :8000.
+services:
+  omnicowork:
+    build: .
+    ports:
+      - "3000:3000"
+      - "4400:4400"
+    environment:
+      - OC_ENGINE=${OC_ENGINE:-demo} # set to `omnigent` once calibrated (M0 integration)
+      - OMNIGENT_URL=http://omnigent:8000
+      - NEXT_PUBLIC_OC_API=http://localhost:4400
+    volumes:
+      - oc-data:/root/.omnicowork
+    depends_on:
+      - omnigent
+
+  omnigent:
+    image: python:3.12-slim
+    command: sh -c "pip install --no-cache-dir omnigent && omnigent serve --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - og-data:/root/.omnigent
+
+volumes:
+  oc-data:
+  og-data:

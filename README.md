@@ -5,48 +5,62 @@ version control.**
 
 OmniCowork is the open take on the agent-chat workflow: describe the
 work, any [omnigent](https://github.com/omnigent-ai/omnigent) harness
-(Claude Code, Codex, Pi, …) does it in a live session, teammates drop in
-to steer, a reviewer agent critiques on demand — and finished work
-settles into a versioned artifact library instead of dying in
+(Claude Code, Codex, Pi, …) does it in a live session, teammates drop
+into the same thread, a reviewer agent critiques on demand, and one
+sentence can **fan out** to a parallel team of sessions — then finished
+work settles into a versioned artifact library instead of dying in
 scrollback.
-
-## Why
-
-- **Multiplayer.** Sessions are shareable: teammates watch live, post
-  into the thread, and (soon) co-drive. Claude Cowork is single-player;
-  this isn't.
-- **Any agent.** Workers, reviewers, and one-sentence **fan-out** to a
-  team of parallel sessions on mixed harnesses (polly pattern) — no
-  vendor lock-in, ever.
-- **Self-hosted.** `npx omnicowork` locally, or Docker/Railway/Render/Fly
-  in the cloud with agents in omnigent's managed sandboxes. Zero
-  telemetry — your instance talks only to your own model providers.
-- **Built-in version control (of finished things).** One click —
-  *Complete & save to Artifacts* — snapshots the session's deliverables
-  as versioned artifacts, each linked to the conversation that made it.
-  *Continue working* reopens any artifact in a fresh session with its
-  history imported.
-
-## The model in one diagram
 
 ```
 one sentence ─▶ Session (chat IS the workspace)      ─▶ Artifacts
-                ├─ worker agent drafts files live        ├─ v1, v2, …
+                ├─ worker drafts files live (panel)      ├─ v1, v2, …
                 ├─ teammates & reviewer agent chime in   ├─ notes + session links
-                └─ board: In progress / Waiting / Settled└─ Continue working
+                ├─ fan-out: parent spawns parallel       └─ Continue working
+                │  child sessions on mixed harnesses
+                └─ board: In progress / Waiting / Settled
 ```
 
-Docs: [SPEC](docs/SPEC.md) · [POSITIONING](docs/POSITIONING.md) (object
-model & red lines) · [ROADMAP](docs/ROADMAP.md) ·
-[skills curation](skills/CURATION.md)
+## Why this and not…
 
-## Status
+| | OmniCowork | Claude Cowork / ChatGPT-work | AO & coding orchestrators |
+|---|---|---|---|
+| Agents | **any harness, mixed + fan-out** | one vendor, one session | many, but coding-only |
+| Hosting | **self-hosted / your cloud** | their cloud | mixed |
+| Multiplayer | **shared session threads** | single-player | PR-centric |
+| Output | **versioned artifact library** | files in chat scrollback | git branches/PRs |
+| Source | **Apache-2.0** | closed | mixed |
+| Telemetry | **zero** | — | — |
 
-Pre-alpha. The chat-first UX is fully explorable as a mock-backed
-prototype in [web/](web/README.md) (`npm run dev`, or the future
-`--demo` mode); the real omnigent-backed engine is milestone M0 in the
-[roadmap](docs/ROADMAP.md). Architecture (M0+): TypeScript monorepo —
-Hono server + Next.js web + shared core + CLI ([server/](server/README.md)).
+## Quickstart (demo mode — no keys, no agents)
+
+```bash
+git clone <this repo> omnicowork && cd omnicowork
+npm install && npm run build
+node apps/server/dist/index.js --demo &     # API :4400
+npx --prefix apps/web next start apps/web   # web :3000
+```
+
+Open http://localhost:3000, hit **Send** on the prefilled brief, watch
+the loop; then try agent → **orchestrator (fan-out)**. Real agents run
+through omnigent (`--engine=omnigent`, experimental while M0 calibration
+lands — see [docs/install.md](docs/install.md)). Cloud: [deploy/](deploy/README.md).
+
+There's also a CLI: `ocw new "…" -p project`, `ocw ls artifacts`,
+`ocw save <session>` — same API your agents can script.
+
+## Architecture
+
+TypeScript monorepo: `packages/core` (types + zod + client SDK) ·
+`apps/server` (Hono + SQLite + WS; engines: demo, omnigent) ·
+`apps/web` (Next.js) · `apps/cli`. The omnigent server supplies
+harnesses, auth, sandboxes, and session sharing; OmniCowork adds the
+workspace: sessions-as-threads, files panel, artifacts, board, routing.
+**Zero telemetry.**
+
+Docs: [install](docs/install.md) · [concepts](docs/concepts.md) ·
+[troubleshooting](docs/troubleshooting.md) · [FAQ](docs/faq.md) ·
+[SPEC](docs/SPEC.md) · [POSITIONING](docs/POSITIONING.md) (red lines) ·
+[ROADMAP](docs/ROADMAP.md) · [contributing](CONTRIBUTING.md)
 
 ## License
 

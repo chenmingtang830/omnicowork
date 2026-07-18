@@ -1,0 +1,22 @@
+{
+  "name": "omnicowork-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/core",
+    "apps/server",
+    "apps/cli",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w packages/core -w apps/server -w apps/cli && npm run build -w apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:server": "npm run dev -w apps/server",
+    "dev:web": "npm run dev -w apps/web",
+    "demo": "npm run demo -w apps/server",
+    "e2e": "node scripts/e2e-demo.mjs"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

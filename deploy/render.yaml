@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: omnicowork
+    env: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: OC_ENGINE
+        value: demo
+      - key: NEXT_PUBLIC_OC_API
+        sync: false # set to your public API origin
