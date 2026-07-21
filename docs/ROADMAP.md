@@ -1,146 +1,118 @@
-# OmniCowork Roadmap
+[//]: # (ob:df7b6fd3)
+# OmniCowork roadmap
 
-> Object model and red lines live in [POSITIONING.md](POSITIONING.md);
-> the full product definition is [SPEC.md](SPEC.md). This file is the
-> sequence. Rewritten 2026-07 for the chat-first model (the earlier
-> review-centric roadmap is superseded; its IA decisions — sidebar,
-> projects overview, breadcrumbs, task attributes, agents config — carry
-> forward unchanged).
+[//]: # (ob:831b3e9b)
+Status: **working sequence — 2026-07-26**. Product boundary:
+[POSITIONING.md](POSITIONING.md). Detailed engineering sequence:
+[M1-IMPLEMENTATION-PLAN.md](M1-IMPLEMENTATION-PLAN.md).
 
-**North star:** the open-source, multi-agent, self-hosted version of the
-status-quo agent-chat workflow. Session = the conversation is the
-workspace; Artifact = settled, versioned output. Three differentiators
-only: multi-agent, open source, self-hosted.
+[//]: # (ob:80ebfc28)
+## M1 — local work-management and execution tool
 
----
+[//]: # (ob:52855d8d)
+**Goal:** Richard can run OmniCowork locally as the dependable home for work
+that survives agent sessions, failed attempts, human decisions, and harness
+changes, then returns to accepted coding and non-coding results.
 
-## M0 — Real engine (prototype → product)
+[//]: # (ob:5e2187c6)
+This is the first product milestone. It is not a fan-out demo, chat wrapper, or
+full hosted collaboration suite.
 
-**Goal:** everything the prototype fakes becomes real against a local
-omnigent server. Single user, localhost. The mock store survives as
-`--demo` mode (it's the zero-install demo asset for launch).
+[//]: # (ob:4fd072ed)
+### Required loop
 
-- **TypeScript monorepo** (SPEC §5): Hono server + Next.js web +
-  shared core package + CLI skeleton; SQLite + blob store; omnigent
-  reached over its server API only.
-- **Sessions**: create/attach omnigent sessions; stream transcript over
-  WS; input queue semantics (messages never interrupt the current
-  action) + hard Stop; system lines for routing/join/save events.
-- **Files panel**: workers write deliverables into the session's
-  `artifacts/` dir (bundled `cowork-artifact` skill); file watch → one
-  live tab per file (Markdown rich, csv/image basic preview).
-- **Save to Artifacts**: file checklist + note → each file settles as
-  its own Artifact/next version. Session archives (read-only forever).
-  `Continue working` → new session seeded with the latest version + a
-  generated history summary.
-- **Board / list**: columns In progress / Waiting on you / Settled from
-  real session state; task attributes + full **project CRUD** stored
-  locally.
-- **Agents page**: surface omnigent's real config (auth status, models);
-  worker/reviewer roles; keyword routing rules + **omnigent (auto)**
-  resolution at dispatch.
-- **Reviewer**: "Ask reviewer" messages the designated reviewer agent
-  with the working files + thread context; critique posts into the thread.
-- **Skills wave 1**: preinstall the curated bundle (CURATION.md vetting).
-- Exit: **two weeks of dogfood** — Richard runs real knowledge work
-  through it; ≥10 genuine artifacts saved; the loop never forces a
-  terminal escape hatch.
+[//]: # (ob:018aad57)
+```text
+Workspace → Work Item → Attempt → run tree → failure or Human Gate
+        → Decision / new harness → resumed Attempt → typed Outcomes
+```
 
-## M1 — Open-source launch 🚀
+[//]: # (ob:a8b55c8d)
+- Local-first install and durable local state.
+- Workspace binding, offline provisional creation, work-item backlog, and
+  board/list views.
+- Work Item lifecycle separate from run state; one item can be retried or
+  executed through several sessions or harnesses.
+- Launch through Omnigent; project harness-native parent/child trees, state,
+  logs/transcript links, Stop/steer/retry.
+- Explicit Human Gates and Decisions; waiting is neither run failure nor work
+  completion.
+- Structured handoff packets for new Attempts; never depend on transferring a
+  provider's private session state.
+- Workspace-scoped agent-team configuration: add/remove agents and select
+  harness/model/host where Omnigent exposes them.
+- Workspace-scoped capability composition: choose existing MCP servers,
+  skills, plugins, policies, and deployment profiles through Omnigent-facing
+  adapters. No new capability format or marketplace.
+- Typed coding and non-coding Outcomes; enough history to understand what ran,
+  what was accepted, and why work is complete.
+- Clear offline/error states when Omnigent or a host is unavailable.
 
-**Goal:** a stranger installs it, reaches the money shot (reviewer
-critique → worker fixes → save to Artifacts) in under 10 minutes, and
-stars the repo. Launch is a product, not an announcement.
+[//]: # (ob:c00dfb2d)
+### Integration stance
 
-Product completeness:
-- **Fan-out v1 (polly pattern)**: one sentence → the orchestrator agent
-  spawns parallel child sessions on mixed harnesses; children appear as
-  grouped board cards; the parent thread shows dispatch/completion and
-  synthesis. Powered by omnigent `spawn` — engine-side nearly free; this
-  is the second money shot in the launch GIF and the sharpest
-  differentiation vs single-session Cowork.
-- **Install**: one command (`npx omnicowork`), plus `docker compose up`
-  (omnicowork + omnigent co-deployed) and one-click Railway/Render/Fly
-  templates — cloud agents run in omnigent's managed sandboxes. First-run
-  wizard: detect omnigent → connect one harness → guided first session.
-- **`omnicowork` CLI** (`ocw`): new/ls/open/save/project — scriptable by
-  humans and agents alike.
-- **`--demo` mode**: ships the mock store — full product tour with zero
-  keys/agents installed. Also deployed as the hosted demo site.
-- **Session sharing v1**: surface omnigent's session sharing — a share
-  link lets a teammate watch and post into the thread (identity =
-  display name). Full team accounts wait for M2; the tagline's
-  "multiplayer" must be demonstrably true at launch.
-- Empty states, error states (harness offline, auth expired, omnigent
-  down), loading/reconnect behavior. Dark mode. Keyboard: Enter to send,
-  Cmd+K palette.
+[//]: # (ob:20e2bdf8)
+Build the independent OmniCowork application against a pinned Omnigent `main`
+commit with a thin adapter. Project CRUD
+([omnigent#2765](https://github.com/omnigent-ai/omnigent/pull/2765)), session
+membership, UI, and Project `config` are merged and form the Workspace runtime
+anchor. Feature-detect optional settings UI and future memory/context.
 
-Repo & release hygiene:
-- README: tagline, 90-second GIF of the money shot, quickstart,
-  comparison table (vs Claude Cowork / ChatGPT-work / coding
-  orchestrators), architecture sketch.
-- Docs: install, connect-your-agents, concepts (session/artifact/save —
-  one page each), troubleshooting, FAQ. Apache-2.0 (already), CONTRIBUTING,
-  code of conduct, issue/PR templates, ≥10 seeded good-first-issues.
-- CI: typecheck + lint + build + one e2e (demo-mode loop) on PR;
-  versioned releases + CHANGELOG; `main` always installable.
-- **Telemetry: none.** State it loudly — it's part of the self-hosted
-  pitch.
+[//]: # (ob:c3dccb20)
+### Exit criteria
 
-Launch execution:
-- Assets: 90s GIF/video, hosted demo, X thread, Show HN post; name/domain
-  /handle secured.
-- Channels: Show HN, X, r/LocalLLaMA + r/selfhosted, omnigent community.
-- Positioning line everywhere: *"Open-source multiplayer cowork —
-  self-hosted, any agent."*
+[//]: # (ob:3160ee6e)
+- Richard runs real work locally for two weeks without needing a terminal
+  to coordinate multi-agent work.
+- At least ten genuine Work Items have run, been steered or retried where
+  needed, and have traceable outcomes.
+- At least one Work Item survives a failed Attempt, waits for a human Decision,
+  resumes under a different Omnigent harness, and retains both histories.
+- At least one completed Work Item has useful coding and non-coding Outcomes.
+- Agents, MCP, skills, plugins, and policies can be added/removed at Workspace
+  scope without editing application code.
+- A failed run is visible, explainable, and retryable from the associated
+  Work Item.
 
-Exit criteria:
-- [ ] 3 external testers complete install → first saved artifact,
-      unassisted, < 10 min each.
-- [ ] Demo mode runs the full loop with zero configuration.
-- [ ] The GIF shows dispatch → teammate comment → reviewer critique →
-      revision → save, in under 90 seconds.
-- [ ] Docs answer the first 10 real questions testers actually asked.
+[//]: # (ob:1fae25c7)
+## M2 — flagship application and distribution
 
-## M2 — Multiplayer & teams
+[//]: # (ob:f241a585)
+**Goal:** OmniCowork proves the Omnigent ecosystem to other users, not merely
+to its author.
 
-**Goal:** from share links to a team product; the "GitHub moment"
-prep — a small team runs its knowledge work here.
+[//]: # (ob:15de3dfa)
+- Refined onboarding, demo/quickstart, documentation, release packaging.
+- Shareable Workspaces/runs and small-team collaboration where Omnigent's
+  multiplayer surface is ready.
+- Sharing, catalog, and distribution for Workspace Packs composed from
+  existing Omnigent components. Local composition and JSON import/export
+  already belong to M1.
+- External integrations: import/link work from Plane/Linear and context from
+  Notion, rather than replacing them.
+- Make it a reference implementation for a third-party integrator: capability
+  discovery, host changes, policy boundaries, failure states, and upgrades.
+- Add another execution-provider adapter only after the Omnigent-backed
+  Attempt contract is proven; provider count is not an M1 success metric.
 
-- Accounts/identity (self-hosted auth), project membership, presence.
-- Session **co-drive** and **fork** (teammate continues from the current
-  state in their own session), completing the omnigent sharing surface.
-- Attribution everywhere (who said, who saved, who edited attributes).
-- Notifications: Slack/email "waiting on you" digests; @mentions.
-- Board v2: filters, saved views, swimlanes; artifact library search.
-- Save permissions & simple protections (who can save/settle).
-- Session handoff (transfer the driver seat between humans).
+[//]: # (ob:8a27a3d9)
+## M3 — ecosystem depth
 
-## M3 — Depth & ecosystem
+[//]: # (ob:555ebacc)
+- Reusable Workspace Pack catalog/distribution, without owning a new plugin
+  runtime.
+- More external work-system adapters and outcome publishing.
+- Team administration, permissions, notifications, reporting, and richer
+  portfolio views only where demanded by actual M2 use.
 
-- Artifact kinds beyond Markdown: dataset (table preview), deck; Office
-  import/export via license-vetted skills (per skills/CURATION.md).
-- Routing v2: cost/quality-aware auto-routing; omnigent (auto) upgraded
-  to a true orchestrator (polly-pattern) for multi-step tasks.
-- Optional **OmniDocs integration**: swap dumb snapshots for the ledger —
-  process versions, semantic diff, anchored comments light up. (The only
-  sanctioned way review semantics ever enter this product.)
-- "Review Island" menu-bar companion (waiting-on-you surface) as a
-  distribution wedge.
-- Community program: harness adapters, skills, themes.
+[//]: # (ob:bb48b70a)
+## Upstream dependency
 
----
+[//]: # (ob:843f6e55)
+Omnigent's global CI and runtime health are tracked upstream. They do not
+block M1 unless a regression affects an API that the OmniCowork adapter
+requires.
 
-## Standing risks
-
-1. **Engine coupling** — omnigent API churn breaks us. Mitigation: pin
-   versions, thin adapter layer, upstream PRs for missing extension
-   points (fork exists for this).
-2. **Anthropic ships multiplayer/self-hosted Cowork** — expected
-   eventually. Our ground stays any-agent + open + self-hosted; never
-   trade those.
-3. **Artifacts-dir convention fragility** — if workers don't reliably
-   write deliverables into `artifacts/`, the panel dies. Mitigation: the
-   bundled skill + harness system prompts + an empty-state nudge action.
-4. **Red-line creep** — any review-object/approval/diff feature request
-   routes to OmniDocs integration (M3), never into core.
+[//]: # (proofpress:meta:eyJhcnRpZmFjdF9pZCI6InBwX2FjMWE5Y2Y2ZDE3Yjg1MTMwZWM4MWE2OCIsInBvbGljeSI6InBvcnRhYmxlIiwicG9ydGFibGVfaGVhZCI6IjU3MWY0M2E0IiwicG9ydGFibGVfaGVhZF9ldmVudCI6InBwZV83YTRmNjAzODkxZjIwZjkwMWE0YWI0MjIiLCJwb3J0YWJsZV9saW5lYWdlX2lkIjoicHBsX2FmNjQxZTdiNmRkN2I2MDIwZTc1NDBmMiIsInByb29mcHJlc3MiOjF9)
+[//]: # (proofpress:discovery:Verifiable revision history by Proofpress | https://github.com/chenmingtang830/proofpress)
+[//]: # (proofpress:capsule:eNrtW9ty28h2_RUU52FmHFLEHaD8pHicOUr5orI9ycPIJTe6GyQiXBhcJDMuV52n8wGpfGG-JGt3N0DQoilZspM5GU-ppkgC6N69L2uvvTf8YcLqNksZby8yMTmerNcXjDtswdNQOFESB45nSx47LIwn00lSic2FyJayaXFvs2JuEB6nwksTJ4oWcZgEEY8k9307jUTCeOB5Lh7nrpChzzhjwrE5sz3B_Jh7TPIoDCKsK7KGV1ey3kyOP9CX9qJlS-yQs5a2muJDInP88C-yztKMJbm0anmVNVlVWivcX9UbK9lYZ3VVpetaNg2eWTN-yZaSDrXzc139m8Rxu5oWXLXtujmez5dZu-qSI14Vc76SZZGVy5aVy9iz5ztP1_LfuwyfL7pG1he8KhtZQhdt3cmP08lKMlJiEDmp7zF_on-5kFfqJihXXkTMT0PbixdO6trpwnaYzxLfdUmyqm7paBd5VkpI3lskv2Bp6DsySkIh8D8bOo0C6NjVxzHSXXC2brocB3ZJTl7Vopkc__5hYrb_MIGVq7qhT_qyFBcJVP77hFdCvp-8xQl6b8DGouLN_NXLk1-en5wdFWIy_SJXYW1bZ0nXwkIXCWuyhpTN6pIExTWYVaolu3ZV1STSZVbSqs0GVwpcKVlBttOiTScNHsRak-Oyy3MIylcwj9QHTPKKX5LEKbQDd8TtsEwr39MxXhZl9qS6rupLq66YKNgal81mTAglxZqcSV7jlx-svfe3mzUJQ9aEZ0w-Trebxp6TeHKRPGDT1y1ru-bYevSInsAGVgM3kyWX1n__9b8s13bDmR3NXPvRoyPycdHx1kqqrhSs3hxvxVuzmu3KZssk5W68I9tzR62KW1hu0YazgpVwtwJeYrFSWPK95MpwBxX1g3X3hay2qvLDagzcOAhELL6BqI8e_Vqx_PjRI-tVBrephcVZadVdOba12iPfqFUR21aGDRqrPaDcQLpOHPHwG0j8Bphm4a9dSSvN6qa11sbqRZYjdKpSHlmnLd1SVljXErKorCrFJ35AYj8VduTKXR2_0ogmIHN1ODRg8k9vPmBQ24mB9wre77HZu3fv6JHz8l-hwwZQjlD4239a9A0Hl4X6xldVBVO1kgG12ZolWZ61mWzUxXorHmHIjmwsToKAx_dUxMx6RuadactkZdPCc5RxRVer3KTNj99beXRezqztIZ5spcqRt3ak4rYt0sTdleoUH5Y1U1GEBYEJt9lo7xMHDIVs4iYijR-w7T92WS4stmSkDBVVS_L3dwV-eGddI7fCM9tVVlpMsHUr6yPrl0q57jU74K_cE5wnrr0j2dP3CE1eZ1glY7fp4tObD6jBc0JbylDeb7PZgC3AlQbkxIT_gCtpVVvtdWVdS3nZKJVUXWuVUorsgEs4KZNuwHeD6LmrMCbN2bJZZWuLgSJkXNtKeSFW0bn3NgC_80IKrg4oL3V9hwVx8A3k3KL3CK0Bh1dS4-PgbaA0mjwg21gVLtXWAd9yAiE9kbJvIDF8QaagcMKqyqSCT0BbUwXRcyAMv0Q81S1-qHhHaUEtP4XL5JI1B3whZm7EPLHYldhTEm_PLuS6Xd1m9889dCg_B4EEo-cP3J100zUKJLegeAamjpwMGK2W87HTTYdAqa7LQ3GSJH6cRPauNX9bYyXkBpJKlgJ8anOLYvY_cYj8-V4ayiB4yL69A__YWMu8SgAcT06VtwFJ2qyQFjbOCUFrpLoaqoJjdWaLTx387bRn-xOUU0SYLzju01xbXem5u7wI7TR0wiRmse-4Mk6DUKZu6BCRBTKrNU1BYpmCBAlX8st1lZWtqq9qtRMR8v4b8fG3VMkgbDajFcbVzWgRVTfds_BpqrS9QJgtZb2uM1NfNYlzDJvEdpT4tuMmqR0J313w2BaeE8Re4DPhhfid2dKPvMSNU-4lksXOwvXtkEWJR7akzK3qJG2tY2eBioN-mQxcPHzjBMe2f-y4_2DbxzblKKNx3CWd1AudwIavbH_98PWKK-V-uvZZsWZFbMvlkSPihUCJjRvUGqNyyHjm3asbs2y4kCx0oMI0cPtlRwWPWfZh9ct5-fvZy9enb05fvjh98SuU8fan3e8_gy3IloH5gj6XS_gIsvFoE1rhuTM7fX727Onzpy_enNCjs7NnJy_UYp-99PPRnvxgDp74CYfrsTS1g-Hg22qq1-dXKoLMpmmwYJ6XiNBORL_pqC4ymz6knEG-1KBE4XZerirACzGTga8cW1W9ZGX2H_TI1AKopdmyA_Jgi5NTRbWnVs66kq_U2kB9WZ-XRZe32YzpPNwfeKpRTLZdTYfHgkSMGtzaHNC89Bds4fuLiDNvUMK21DJKeEiFtGKt9dvpFBdqi52XKfDLWlXUkMB585wlVU98OxC_A6IK22WOK4AlXtyLOqqxBie5U93UR5yInBjm8RNncLxRKWXW_ArlEfxF2wuJBK5gmf_oWpU0sr6S1lybV__WtZy8BRBNCSihlA2bkv6HXc9LyLWn7DJHC-zAsR3f41yE_dFGlZg52oOqq1e__TLVUZiRFkhKcArtiIqKzYk6WJR5m-FZrbE8SyXfcKzfSDJ0C8eqq0IpSu31GHSOogL3UsAl1IIEUyGaV5P-tN_ja7uqq265wjrAfpJUt670hs9M7Fg6YRobkHx8pYsoSqPDGj05eAz5YBEShuw1pQ2VVIjGatnMQQzKBoXKulUWaqbW67Zaz5X95iTnZldVs4ZXa2m2m5GLDLGufP8YlZrAgwV4di-TinewVN7S7qaZNy9g5XxO8WNdg3OPCfn7NfxPxWixf_fBKzfYvcDdmd7beK58D2MR0j9_cmYpl6wbffLLLM9xxnXeIR3QByIccG1taUBcXm0UAgMVUgKEGwqdIddiaVrN1KTNkfUCRam8HosFcCwAF0CKgtWXsl3nEF8d5qUOiHmft7Xe4SO67iM_aR4jX6ld-x41IgZZD3u1JOc1IREMp4Tov2c9lEmh9nmCsqAGcqVEjuayriGLsnxD-i636iY0UzhGoNeV7AoZk-LlaA9vNhHJfeHHdggS6A9gM-pCjADsrk2FHsTd2AlkJMFJ7H7hUZ_BLPyQtgHURIkLfwk0yFfnJUFRnwQocsEKKrPkD24UBm9_2tPs7--YsWz4PF8jI8zpETCPl8RiMnh8IeslOVgCHg-xtqCjM9t52dP1Mz1gUBYtsqVCkqpELiYBh4O8wRdwB8oHVtFR8JDXmHKHDgNXODk7PZB9eMSFncokDNKBm406JiPj3aELYtZkiyTy_MBObRb1a44aIwNE37_ZgWiGTWVdZCXLyfGhPl5VVCSTosZEgpZUIXCC4EJtjFQFf8elDpGwRe4GUKShEcaRstRJS8HygNAKmWg3kkEKDRPqMaqopEorJsNpmD5RkDcl5JnehBt6uoecPhmoUsEgJhyk3XqIQiwCvEET0IPCtXF_gbKl3tpKNdclsEco05gL8k0JT3NEBlNfDLWqN0p2lamUfzVNxTMq-GjXQUcHMMBbuAmTQcqlI3uTj9pOI6b74G6R2dHnoNaBHwqu2i9qx1ED6QbN_fK-Dw3nmqlCCoStzDcIKM0_9bzpQFSFKKEk89LA8waSMuoVbSPg3i0eoJSaTOIRZe_XiCS52xFp5iqwVMItEFF9gh6T091k-2ND9lbRAyfZQAdNV6cET5kKULEZ9lKimm7L9IblVOzutmYak5xxWo2r1jYzD1ZQt5QUNEeawI0zutrln1-_fGFlBRX7c6IGtaIRLFfSIYLyCuvBTM8dJerT90AJYAQo4JB6UGOaBSjZasxRrn-WMyTHZ9Q-qDWZ0t2YQeAXlTEBUw4CeEXJJCmb0ykGhvKcXepaCRdT6FeBf7HO5WBFpR-VlWoxg_OAI_QCVvXxiDrQrsNce6oTsxlaGr6y6WtgRVwo6KnQ0rldG6ZbY10hmwPhu4hdvvA9316Eg7-OOoWj8P2Cpl8fqBIuIHkSOuEADaM-4CgW7tvSU9mAKJeGVtKZSaPaHFVNLNA4guL1Rviesyk19bXJukugnlUfWG8oaJhApqH9TQyuKfVoPq4AIksNhjUUn-RbKj4UvCLJSUXt6ecUJqt05aDTuQ5AxDzupYoIxTZvO8gJoAQAHbCZG0mWegsW8XigXaMO5tZmd-5H9g2E0E5jEYkoiRaDM2xblKPh9H0bjoq4bABspLvzUjWiiMd0JUh2o-JmWet6x2IpKipVNxCTsRSl6ZHb4LkxI8iTea_iBjK__Ujn2_MKA-XQT19gUK9DKOr86e_7X3jQ73OodxHMBUNs_hjvQigadL9XIb74rQSUcQgF3bf43MD7a43o77LX1xqu32GvL5lU31zuQcPlm8vdGG188Xj2Dif-klnnHUT8arO0z-2FQOWgvsVnffzT5z_jtgdv23rcodtGznLotpETHLptZNxDt43sdei2kR1u3PZ2ZJsPk-sVTWdUkQPiUc4oH4MoJkDJQidlg08jQvMYWYg47w5-18Rghs6c-k0RGOTCusLjhtUgua46BCuW4JlJvsMOPSnSvI1y2rysypn-OJRlmjhYqgwXW95pqu2mb2_3OYx6AkT0P37BROzAu3lmIvZKcjwBAgkoGhrNjcGeUfhQG2hHKWPeaRR-NJqhbSdG40nah-_Q_h3a__9D-93n0sNcdljtOP64f_B62xT6q4yaw0UihUhlIG2ZRL4NgskiaMwJXd9xUDvFbuwxVzpJFKFGc6PIEQusiouJZ4f880faM2x2YvztGTYPbxv_3Q-bY4d7Dk9tuXAePmwOvw-bD2o78AX06rPUFenXGjZ_OmG2hgEz3We62k1XX2XUxdNd3n46Nu3bnlQRFet2H2XQXVtFG87LgTe0NAbRY-aGGkiMc7nW01zdb8ZTI0Jx-wjaXyxEgKqZwx-_4gi6J1rUJpzqMfR1DeyU9VSNEP9Yg-jIc4PAltCF-9BB9Im26DB3pgmm-tL3vOAgf1G2_hXEbHcW_YuxvjVXfaKeNKqlYMgCRxkvT-cR_WyuuWUgLUIRuF6wiISdfpuBNA2LVD_JzO9UA1udhxqkxEN1S2zvxJoU8X8-tCbbGKXLnQn2zQm1-Zc1_e2zEqe7kmbQPdfjbTI9QlaPrkmAL5leP31PPANUZussmnv3TtI8VpNBinKKOpkp0k3K6D2tHLDIUg3qXJIFdG-8rRG8HQUHkEXAYqpRL1FbEIKR9xlPwzYlqckgHZF9dYJU1ipXMNUzJEsLWf_Y4GN2RaYxOt3nKd_n8Q-dx79Rkb8f8ns8uOM8Xp1JfblGSuvTydTM6DdmwN_0DiT_fuf0AfDPd1HwLqS4bU5PeQ5wZjrR7U4bYFwAmHE-s9ZZWY5LdT3XR-KuigJBvHe-3w_P6U2e8_Knh0_wf572YUcj_CKBrVGyTNULYGTPfsN3Otzeqa63aTLQdXK44S0nDeqmxXBemh6D9U_AceDGTMAXsFS1bjXAN7KlcGmwmV6ro9uwegHfm5t66n95wu-lQQqCH3Ih-J97wt9vWY23GrHTno8a0J-q1NKY-Z-mpn3eUYCh6UijAYXeOMxSNUIcvdliMHqY3lOkIMW3PSBl-2TrUUaMpIQxacYExngL4n1_meHP_DID80JwWdsXiyT9_jLD95cZ_hgvMyhcEJRetYMPTYtZz5l7PqAH7Sxt1Sm3DjJL1FSapOqLP9JRTa9hZo0OrPLxQMFxESl7KMRL6qM0HWgdCsmC8gf__oLF9xcs_rwvWLz9-D_ECxFB)

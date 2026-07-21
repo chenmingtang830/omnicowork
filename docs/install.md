@@ -12,7 +12,7 @@ npx --prefix apps/web next start apps/web    # web on :3000
 Open http://localhost:3000 — the full product tour runs on canned agents.
 (Once published to npm this collapses to `npx omnicowork --demo`.)
 
-## Real agents (M0 integration, experimental)
+## Real agents (M1 integration, experimental)
 
 1. Install omnigent and connect a harness:
    `curl -fsSL https://raw.githubusercontent.com/omnigent-ai/omnigent/main/scripts/install_oss.sh | sh`
@@ -22,8 +22,9 @@ Open http://localhost:3000 — the full product tour runs on canned agents.
    `OMNIGENT_URL` pointing at it.
 
 Status: the omnigent adapter is scaffolded but still being calibrated
-against the live API — track the M0 milestone in
-[ROADMAP.md](ROADMAP.md). Demo mode is the supported path today.
+against the live API — track the implementation sequence in
+[M1-IMPLEMENTATION-PLAN.md](M1-IMPLEMENTATION-PLAN.md). Demo mode is the
+supported path today.
 
 ## Cloud
 

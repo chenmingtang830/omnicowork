@@ -1,0 +1,22 @@
+name: Proofpress
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify portable document history
+        uses: chenmingtang830/proofpress@69d8ad788062903a23bad29a72121e74f7d22ecd # v0.2.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
