@@ -41,6 +41,62 @@ try {
 
   const snap0 = await req("GET", "/snapshot");
   check("boot: snapshot has seeds", snap0.projects.length >= 2 && snap0.sessions.length >= 2);
+  check(
+    "boot: legacy data migrated to durable Workspaces",
+    snap0.workspaces.length >= 2 && snap0.workItems.length >= 1
+  );
+
+  // Durable work-management loop: capture first, execution remains separate.
+  const workspace = await req("POST", "/workspaces", {
+    name: "e2e-workspace",
+    description: "durable work model",
+  });
+  const sessionCountBeforeCapture = snap0.sessions.length;
+  const workItem = await req("POST", "/work-items", {
+    workspaceId: workspace.id,
+    title: "Ship the M1 vertical slice",
+    brief: "Preserve work through failure and a human decision.",
+    kind: "coding",
+    definitionOfDone: "Tests and a document outcome exist.",
+  });
+  const afterCapture = await req("GET", "/snapshot");
+  check(
+    "capture creates Work Item without Session",
+    afterCapture.workItems.some((item) => item.id === workItem.id) &&
+      afterCapture.sessions.length === sessionCountBeforeCapture
+  );
+  const attempt = await req("POST", `/work-items/${workItem.id}/attempts`, {
+    harness: "codex",
+    launch: false,
+  });
+  check("queued Attempt is durable before dispatch", attempt.status === "queued" && attempt.ordinal === 1);
+  const gate = await req("POST", `/work-items/${workItem.id}/gates`, {
+    attemptId: attempt.id,
+    question: "Accept the compatibility migration?",
+  });
+  const resolved = await req("POST", `/gates/${gate.id}/resolve`, {
+    resolution: "Yes, keep the legacy API for one release.",
+    resolvedBy: "richard",
+  });
+  check(
+    "Human Gate resolves into append-only Decision",
+    resolved.gate.status === "resolved" && resolved.decision.gateId === gate.id
+  );
+  const outcome = await req("POST", "/outcomes", {
+    workItemId: workItem.id,
+    attemptId: attempt.id,
+    kind: "document",
+    title: "M1 migration note",
+    uri: "docs/M1-IMPLEMENTATION-PLAN.md",
+  });
+  await req("PATCH", `/work-items/${workItem.id}`, { status: "done" });
+  const durable = await req("GET", `/work-items/${workItem.id}`);
+  check(
+    "typed Outcome and accepted work remain linked",
+    outcome.kind === "document" &&
+      durable.outcomes.some((value) => value.id === outcome.id) &&
+      durable.workItem.status === "done"
+  );
 
   // Single-session loop
   const { sessionId } = await req("POST", "/sessions", {

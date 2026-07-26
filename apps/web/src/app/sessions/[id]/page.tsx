@@ -35,7 +35,7 @@ export default function SessionPage() {
   if (!session) {
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        {store.connected ? "Session not found (demo state resets when the server restarts)." : "Connecting to the OmniCowork server…"}
+        {store.hydrated ? "Session not found." : "Connecting to the OmniCowork server…"}
       </p>
     );
   }

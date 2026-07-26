@@ -9,11 +9,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/work-model.test.ts src/providers/omnigent/client.test.ts",
     "dev": "tsx src/index.ts",
     "demo": "tsx src/index.ts --demo"
   },
   "dependencies": {
-    "@hono/node-server": "^1.12.0",
+    "@hono/node-server": "^2.0.12",
     "@omnicowork/core": "*",
     "better-sqlite3": "^11.1.2",
     "hono": "^4.5.0",

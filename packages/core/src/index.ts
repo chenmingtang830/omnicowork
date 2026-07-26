@@ -26,6 +26,7 @@ export interface SessionFile {
 }
 export interface Session {
   id: number;
+  providerSessionId?: string;
   title: string;
   projectId: string;
   harness: Harness;
@@ -83,6 +84,191 @@ export interface Project {
   archived?: boolean;
 }
 
+export const WORK_ITEM_KINDS = ["coding", "research", "writing", "operations", "general"] as const;
+export type WorkItemKind = (typeof WORK_ITEM_KINDS)[number];
+export const WORK_ITEM_STATUSES = [
+  "inbox",
+  "ready",
+  "in_progress",
+  "blocked",
+  "done",
+  "cancelled",
+] as const;
+export type WorkItemStatus = (typeof WORK_ITEM_STATUSES)[number];
+export const BINDING_STATUSES = ["unbound", "binding", "bound", "error"] as const;
+export type BindingStatus = (typeof BINDING_STATUSES)[number];
+export const ATTEMPT_STATUSES = ["queued", "running", "waiting", "succeeded", "failed", "stopped"] as const;
+export type AttemptStatus = (typeof ATTEMPT_STATUSES)[number];
+export const OUTCOME_KINDS = [
+  "file",
+  "directory",
+  "git_branch",
+  "commit",
+  "pull_request",
+  "test",
+  "document",
+  "spreadsheet",
+  "presentation",
+  "dataset",
+  "url",
+  "text",
+] as const;
+export type OutcomeKind = (typeof OUTCOME_KINDS)[number];
+
+export interface Workspace {
+  id: string;
+  name: string;
+  description: string;
+  runtimeWorkspace?: string;
+  omnigentHostId?: string;
+  omnigentProjectId?: string;
+  bindingStatus: BindingStatus;
+  defaultTeamId?: string;
+  defaultPackId?: string;
+  archived?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkItem {
+  id: string;
+  workspaceId: string;
+  title: string;
+  brief: string;
+  kind: WorkItemKind;
+  status: WorkItemStatus;
+  priority: Priority;
+  labels: string[];
+  dueAt?: number;
+  definitionOfDone?: string;
+  selectedTeamId?: string;
+  selectedPackId?: string;
+  legacySessionId?: number;
+  createdAt: number;
+  updatedAt: number;
+  completedAt?: number;
+}
+
+export interface HandoffSnapshot {
+  objective: string;
+  definitionOfDone?: string;
+  constraints: string[];
+  acceptedDecisions: string[];
+  priorAttemptSummary?: string;
+  selectedSources: string[];
+  existingOutcomeIds: string[];
+}
+
+export interface ExecutionAttempt {
+  id: string;
+  workItemId: string;
+  ordinal: number;
+  provider: "demo" | "omnigent";
+  harness: string;
+  rootSessionId?: number;
+  teamSnapshot: Record<string, unknown>;
+  packSnapshot: Record<string, unknown>;
+  handoffSnapshot: HandoffSnapshot;
+  status: AttemptStatus;
+  waitingReason?: string;
+  errorSummary?: string;
+  createdAt: number;
+  startedAt?: number;
+  endedAt?: number;
+}
+
+export interface RunNode {
+  id: string;
+  attemptId: string;
+  sessionId: number;
+  providerSessionId?: string;
+  parentRunNodeId?: string;
+  harness: string;
+  model?: string;
+  role?: string;
+  status: AttemptStatus;
+  title?: string;
+  lastEventAt: number;
+}
+
+export interface HumanGate {
+  id: string;
+  workItemId: string;
+  attemptId?: string;
+  providerGateId?: string;
+  providerSessionId?: string;
+  providerPayload?: Record<string, unknown>;
+  question: string;
+  options: string[];
+  status: "open" | "resolved" | "dismissed";
+  createdAt: number;
+  resolvedAt?: number;
+}
+
+export interface Decision {
+  id: string;
+  workItemId: string;
+  gateId?: string;
+  resolution: string;
+  resolvedBy: string;
+  createdAt: number;
+}
+
+export interface Outcome {
+  id: string;
+  workItemId: string;
+  attemptId?: string;
+  kind: OutcomeKind;
+  title: string;
+  uri?: string;
+  summary?: string;
+  metadata: Record<string, unknown>;
+  createdAt: number;
+}
+
+export interface TeamMember {
+  role: string;
+  harnessRef: string;
+  modelRef?: string;
+  instructions?: string;
+  required: boolean;
+}
+
+export interface AgentTeam {
+  id: string;
+  workspaceId?: string;
+  name: string;
+  members: TeamMember[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CapabilityRef {
+  provider: "omnigent";
+  kind: "mcp" | "skill" | "plugin";
+  externalId: string;
+  enabled: boolean;
+  configOverrides?: Record<string, unknown>;
+}
+
+export interface WorkspacePack {
+  id: string;
+  name: string;
+  version: number;
+  teamRef?: string;
+  capabilityRefs: CapabilityRef[];
+  policyRefs: string[];
+  deploymentRef?: string;
+  source?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkspacePackDocument {
+  schemaVersion: 1;
+  pack: Omit<WorkspacePack, "id" | "createdAt" | "updatedAt">;
+}
+
 export type AgentRole = "worker" | "reviewer";
 export interface AgentConfig {
   harness: Harness;
@@ -104,6 +290,15 @@ export interface RoutingRule {
 /** Full workspace snapshot pushed on connect and after mutations. */
 export interface Snapshot {
   engine: "demo" | "omnigent";
+  workspaces: Workspace[];
+  workItems: WorkItem[];
+  attempts: ExecutionAttempt[];
+  runNodes: RunNode[];
+  gates: HumanGate[];
+  decisions: Decision[];
+  outcomes: Outcome[];
+  teams: AgentTeam[];
+  packs: WorkspacePack[];
   projects: Project[];
   tasks: Task[];
   artifacts: Artifact[];
@@ -116,6 +311,20 @@ export interface Snapshot {
 
 export type ServerEvent =
   | { type: "snapshot"; snapshot: Snapshot }
+  | { type: "workspace"; workspace: Workspace }
+  | { type: "workspace_deleted"; workspaceId: string }
+  | { type: "work_item"; workItem: WorkItem }
+  | { type: "work_item_deleted"; workItemId: string }
+  | { type: "attempt"; attempt: ExecutionAttempt }
+  | { type: "run_node"; runNode: RunNode }
+  | { type: "gate"; gate: HumanGate }
+  | { type: "decision"; decision: Decision }
+  | { type: "outcome"; outcome: Outcome }
+  | { type: "outcome_deleted"; outcomeId: string }
+  | { type: "team"; team: AgentTeam }
+  | { type: "team_deleted"; teamId: string }
+  | { type: "pack"; pack: WorkspacePack }
+  | { type: "pack_deleted"; packId: string }
   | { type: "session"; session: Session }
   | { type: "task"; task: Task }
   | { type: "project"; project: Project }
@@ -151,6 +360,118 @@ export const ProjectPatch = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
   archived: z.boolean().optional(),
+});
+export const WorkspaceBody = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().default(""),
+  runtimeWorkspace: z.string().trim().min(1).optional(),
+  omnigentHostId: z.string().trim().min(1).optional(),
+  omnigentProjectId: z.string().trim().min(1).optional(),
+});
+export const WorkspacePatch = z.object({
+  name: z.string().trim().min(1).optional(),
+  description: z.string().optional(),
+  runtimeWorkspace: z.string().trim().min(1).nullable().optional(),
+  omnigentHostId: z.string().trim().min(1).nullable().optional(),
+  omnigentProjectId: z.string().trim().min(1).nullable().optional(),
+  bindingStatus: z.enum(BINDING_STATUSES).optional(),
+  defaultTeamId: z.string().nullable().optional(),
+  defaultPackId: z.string().nullable().optional(),
+  archived: z.boolean().optional(),
+});
+export const WorkspaceBindBody = z.object({
+  omnigentProjectId: z.string().trim().min(1).optional(),
+});
+export const WorkItemBody = z.object({
+  workspaceId: z.string().min(1),
+  title: z.string().trim().min(1),
+  brief: z.string().default(""),
+  kind: z.enum(WORK_ITEM_KINDS).default("general"),
+  status: z.enum(WORK_ITEM_STATUSES).default("inbox"),
+  priority: z.enum(PRIORITIES).default("none"),
+  labels: z.array(z.string()).default([]),
+  dueAt: z.number().int().positive().optional(),
+  definitionOfDone: z.string().optional(),
+  selectedTeamId: z.string().optional(),
+  selectedPackId: z.string().optional(),
+});
+export const WorkItemPatch = WorkItemBody.omit({ workspaceId: true }).partial().extend({
+  workspaceId: z.string().min(1).optional(),
+  dueAt: z.number().int().positive().nullable().optional(),
+  definitionOfDone: z.string().nullable().optional(),
+  selectedTeamId: z.string().nullable().optional(),
+  selectedPackId: z.string().nullable().optional(),
+});
+export const AttemptBody = z.object({
+  harness: z.string().min(1).default("claude-code"),
+  launch: z.boolean().default(true),
+  constraints: z.array(z.string()).default([]),
+  selectedSources: z.array(z.string()).default([]),
+  priorAttemptSummary: z.string().optional(),
+  teamSnapshot: z.record(z.unknown()).default({}),
+  packSnapshot: z.record(z.unknown()).default({}),
+});
+export const AttemptSteerBody = z.object({
+  text: z.string().trim().min(1),
+});
+export const GateBody = z.object({
+  attemptId: z.string().optional(),
+  question: z.string().trim().min(1),
+  options: z.array(z.string()).default([]),
+});
+export const GateResolutionBody = z.object({
+  resolution: z.string().trim().min(1),
+  resolvedBy: z.string().trim().min(1).default("richard"),
+});
+export const OutcomeBody = z.object({
+  workItemId: z.string().min(1),
+  attemptId: z.string().optional(),
+  kind: z.enum(OUTCOME_KINDS),
+  title: z.string().trim().min(1),
+  uri: z.string().optional(),
+  summary: z.string().optional(),
+  metadata: z.record(z.unknown()).default({}),
+});
+export const OutcomePatch = OutcomeBody.omit({ workItemId: true }).partial().extend({
+  attemptId: z.string().nullable().optional(),
+  uri: z.string().nullable().optional(),
+  summary: z.string().nullable().optional(),
+});
+const TeamMemberBody = z.object({
+  role: z.string().trim().min(1),
+  harnessRef: z.string().trim().min(1),
+  modelRef: z.string().optional(),
+  instructions: z.string().optional(),
+  required: z.boolean().default(true),
+});
+export const TeamBody = z.object({
+  workspaceId: z.string().optional(),
+  name: z.string().trim().min(1),
+  members: z.array(TeamMemberBody).default([]),
+});
+export const TeamPatch = TeamBody.partial().extend({
+  workspaceId: z.string().nullable().optional(),
+});
+const CapabilityRefBody = z.object({
+  provider: z.literal("omnigent"),
+  kind: z.enum(["mcp", "skill", "plugin"]),
+  externalId: z.string().trim().min(1),
+  enabled: z.boolean().default(true),
+  configOverrides: z.record(z.unknown()).optional(),
+});
+export const PackBody = z.object({
+  name: z.string().trim().min(1),
+  version: z.number().int().positive().default(1),
+  teamRef: z.string().optional(),
+  capabilityRefs: z.array(CapabilityRefBody).default([]),
+  policyRefs: z.array(z.string()).default([]),
+  deploymentRef: z.string().optional(),
+  source: z.string().optional(),
+});
+export const PackPatch = PackBody.partial().extend({
+  teamRef: z.string().nullable().optional(),
+  deploymentRef: z.string().nullable().optional(),
+  source: z.string().nullable().optional(),
 });
 export const TaskPatch = z.object({
   assignee: z.string().optional(),
@@ -222,6 +543,92 @@ export class OmniCoworkClient {
   }
   createProject(name: string, description = "") {
     return this.req<Project>("POST", "/projects", { name, description });
+  }
+  createWorkspace(body: z.input<typeof WorkspaceBody>) {
+    return this.req<Workspace>("POST", "/workspaces", body);
+  }
+  patchWorkspace(id: string, patch: z.infer<typeof WorkspacePatch>) {
+    return this.req<Workspace>("PATCH", `/workspaces/${encodeURIComponent(id)}`, patch);
+  }
+  bindWorkspace(id: string, omnigentProjectId?: string) {
+    return this.req<Workspace>("POST", `/workspaces/${encodeURIComponent(id)}/bind`, {
+      omnigentProjectId,
+    });
+  }
+  deleteWorkspace(id: string) {
+    return this.req<{ ok: true }>("DELETE", `/workspaces/${encodeURIComponent(id)}`);
+  }
+  createWorkItem(body: z.input<typeof WorkItemBody>) {
+    return this.req<WorkItem>("POST", "/work-items", body);
+  }
+  patchWorkItem(id: string, patch: z.infer<typeof WorkItemPatch>) {
+    return this.req<WorkItem>("PATCH", `/work-items/${encodeURIComponent(id)}`, patch);
+  }
+  deleteWorkItem(id: string) {
+    return this.req<{ ok: true }>("DELETE", `/work-items/${encodeURIComponent(id)}`);
+  }
+  createAttempt(workItemId: string, body: z.input<typeof AttemptBody>) {
+    return this.req<ExecutionAttempt>("POST", `/work-items/${encodeURIComponent(workItemId)}/attempts`, body);
+  }
+  getAttempt(attemptId: string) {
+    return this.req<{ attempt: ExecutionAttempt; runNodes: RunNode[] }>(
+      "GET",
+      `/attempts/${encodeURIComponent(attemptId)}`
+    );
+  }
+  retryAttempt(attemptId: string, body: z.input<typeof AttemptBody>) {
+    return this.req<ExecutionAttempt>("POST", `/attempts/${encodeURIComponent(attemptId)}/retry`, body);
+  }
+  steerAttempt(attemptId: string, text: string) {
+    return this.req<ExecutionAttempt>("POST", `/attempts/${encodeURIComponent(attemptId)}/steer`, {
+      text,
+    });
+  }
+  stopAttempt(attemptId: string) {
+    return this.req<ExecutionAttempt>("POST", `/attempts/${encodeURIComponent(attemptId)}/stop`, {});
+  }
+  createGate(workItemId: string, body: z.input<typeof GateBody>) {
+    return this.req<HumanGate>("POST", `/work-items/${encodeURIComponent(workItemId)}/gates`, body);
+  }
+  resolveGate(gateId: string, body: z.infer<typeof GateResolutionBody>) {
+    return this.req<{ gate: HumanGate; decision: Decision }>(
+      "POST",
+      `/gates/${encodeURIComponent(gateId)}/resolve`,
+      body
+    );
+  }
+  createOutcome(body: z.input<typeof OutcomeBody>) {
+    return this.req<Outcome>("POST", "/outcomes", body);
+  }
+  patchOutcome(id: string, patch: z.infer<typeof OutcomePatch>) {
+    return this.req<Outcome>("PATCH", `/outcomes/${encodeURIComponent(id)}`, patch);
+  }
+  deleteOutcome(id: string) {
+    return this.req<{ ok: true }>("DELETE", `/outcomes/${encodeURIComponent(id)}`);
+  }
+  createTeam(body: z.input<typeof TeamBody>) {
+    return this.req<AgentTeam>("POST", "/teams", body);
+  }
+  patchTeam(id: string, patch: z.infer<typeof TeamPatch>) {
+    return this.req<AgentTeam>("PATCH", `/teams/${encodeURIComponent(id)}`, patch);
+  }
+  deleteTeam(id: string) {
+    return this.req<{ ok: true }>("DELETE", `/teams/${encodeURIComponent(id)}`);
+  }
+  createPack(body: z.input<typeof PackBody>) {
+    return this.req<WorkspacePack>("POST", "/packs", body);
+  }
+  importPack(document: WorkspacePackDocument) {
+    return this.req<WorkspacePack>("POST", "/packs/import", document);
+  }
+  exportPack(id: string) {
+    return this.req<WorkspacePackDocument>("GET", `/packs/${encodeURIComponent(id)}/export`);
+  }
+  patchPack(id: string, patch: z.infer<typeof PackPatch>) {
+    return this.req<WorkspacePack>("PATCH", `/packs/${encodeURIComponent(id)}`, patch);
+  }
+  deletePack(id: string) {
+    return this.req<{ ok: true }>("DELETE", `/packs/${encodeURIComponent(id)}`);
   }
   patchProject(id: string, patch: z.infer<typeof ProjectPatch>) {
     return this.req<Project>("PATCH", `/projects/${encodeURIComponent(id)}`, patch);

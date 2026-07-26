@@ -5,7 +5,7 @@
  * + reviewer, and one-sentence fan-out to parallel child sessions.
  */
 import type { Session, Task } from "@omnicowork/core";
-import type { Engine } from "./engine.js";
+import type { DispatchResult, Engine } from "./engine.js";
 import { resolveRoute } from "./engine.js";
 import { Store } from "./store.js";
 import {
@@ -40,7 +40,13 @@ export class DemoEngine implements Engine {
     };
   }
 
-  async dispatch(opts: { prompt: string; projectId: string; agent: string }): Promise<number> {
+  async dispatch(opts: {
+    prompt: string;
+    projectId: string;
+    agent: string;
+    hostId?: string;
+    workspace?: string;
+  }): Promise<DispatchResult> {
     if (opts.agent === "orchestrator") return this.fanOut(opts);
     const routed =
       opts.agent === "auto"
@@ -108,11 +114,11 @@ export class DemoEngine implements Engine {
         at: now(),
       });
     }, 6200);
-    return id;
+    return { sessionId: id };
   }
 
   /** One sentence → orchestrator parent + parallel children (polly pattern). */
-  private async fanOut(opts: { prompt: string; projectId: string }): Promise<number> {
+  private async fanOut(opts: { prompt: string; projectId: string }): Promise<DispatchResult> {
     const parentId = this.store.allocSessionId();
     const parent: Session = {
       id: parentId,
@@ -220,7 +226,7 @@ export class DemoEngine implements Engine {
         }, 2600 + idx * 900);
       }, 700 + idx * 500);
     });
-    return parentId;
+    return { sessionId: parentId };
   }
 
   async send(sessionId: number, text: string, who: string, role: "you" | "teammate"): Promise<void> {
