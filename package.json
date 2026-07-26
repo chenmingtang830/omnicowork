@@ -17,6 +17,9 @@
     "e2e": "node scripts/e2e-demo.mjs"
   },
   "engines": {
-    "node": ">=18.18"
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "proofpress": "0.2.0"
   }
 }

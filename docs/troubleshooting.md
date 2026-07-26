@@ -12,7 +12,7 @@ localhost:4400/health` returns `{"ok":true}`.
 **Demo state looks stale or weird** — demo persists to
 `~/.omnicowork/demo.db`; delete it and restart for a fresh seed.
 
-**`--engine=omnigent` errors** — the adapter is experimental (M0). Check
+**`--engine=omnigent` errors** — the adapter is experimental (M1). Check
 `OMNIGENT_URL`, confirm omnigent's `/health`, and expect calibration
 gaps; fall back to `--demo`.
 

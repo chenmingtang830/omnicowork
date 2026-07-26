@@ -1,5 +1,10 @@
 # 思维演进记录 — 2026-07-18 战略讨论全程
 
+> **历史文档，已被取代。** 本文记录的是 2026-07-18 的 artifact-ledger /
+> review 方向，不代表当前 OmniCowork 产品合同。当前定义请看
+> [POSITIONING.md](POSITIONING.md)、[ROADMAP.md](ROADMAP.md) 与
+> [M1-IMPLEMENTATION-PLAN.md](M1-IMPLEMENTATION-PLAN.md)。
+
 一场从"竞争扫描"走到"产品重定义"的讨论。按站记录,包括被否掉的想法——路不通也是知识。
 (这份记录本身是手工写的;它存在的每一分钟都在论证:思维的演进应该被账本自动记录,而不是靠人事后考古。见第 11 站。)
 
