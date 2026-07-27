@@ -1,4 +1,15 @@
-import type { Harness, Session } from "@omnicowork/core";
+import type { Harness, HumanGate, Session } from "@omnicowork/core";
+
+export interface DispatchResult {
+  sessionId: number;
+  providerSessionId?: string;
+  error?: string;
+}
+
+export interface EngineRunStatus {
+  status: "running" | "waiting" | "succeeded" | "failed" | "stopped";
+  errorSummary?: string;
+}
 
 /**
  * Engine = whatever runs the agents. DemoEngine fakes it with timers;
@@ -12,13 +23,22 @@ export interface Engine {
     prompt: string;
     projectId: string;
     agent: string; // harness | "auto" | "orchestrator"
-  }): Promise<number>;
+    hostId?: string;
+    workspace?: string;
+  }): Promise<DispatchResult>;
   /** Human message into the thread (queued semantics are the engine's job). */
   send(sessionId: number, text: string, who: string, role: "you" | "teammate"): Promise<void>;
   askReviewer(sessionId: number): Promise<void>;
   stop(sessionId: number): Promise<void>;
   /** Open a fresh session continuing from an artifact's latest version. */
   continueFrom(artifactId: string): Promise<number>;
+  createRuntimeProject?(
+    name: string,
+    config?: Record<string, unknown>
+  ): Promise<{ id: string; name: string }>;
+  providerDiagnostics?(): Promise<Record<string, unknown>>;
+  inspect?(sessionId: number): Promise<EngineRunStatus>;
+  resolveGate?(gate: HumanGate, resolution: string): Promise<void>;
 }
 
 export function resolveRoute(

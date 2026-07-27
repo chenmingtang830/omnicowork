@@ -54,7 +54,26 @@ async function main() {
         ]);
       else if (what === "projects")
         table([["ID", "NAME", "DESCRIPTION"], ...snap.projects.map((p) => [p.id, p.name, p.description.slice(0, 50)])]);
-      else throw new Error(`unknown list: ${what} (sessions|artifacts|projects)`);
+      else if (what === "workspaces")
+        table([
+          ["ID", "BINDING", "NAME"],
+          ...snap.workspaces.map((workspace) => [
+            workspace.id,
+            workspace.bindingStatus,
+            workspace.name,
+          ]),
+        ]);
+      else if (what === "work")
+        table([
+          ["ID", "STATUS", "KIND", "TITLE"],
+          ...snap.workItems.map((item) => [
+            item.id,
+            item.status,
+            item.kind,
+            item.title.slice(0, 60),
+          ]),
+        ]);
+      else throw new Error(`unknown list: ${what} (work|workspaces|sessions|artifacts|projects)`);
       return;
     }
     case "open": {
@@ -92,11 +111,113 @@ async function main() {
       } else throw new Error("usage: ocw project create|rename|archive …");
       return;
     }
+    case "workspace": {
+      const sub = positional[0];
+      if (sub === "create") {
+        const name = positional[1];
+        if (!name) throw new Error("usage: ocw workspace create <name> [-d description]");
+        const workspace = await client.createWorkspace({
+          name,
+          description: opt("description", "d") ?? "",
+        });
+        console.log(`created workspace ${workspace.id}`);
+      } else if (sub === "bind") {
+        const id = positional[1];
+        if (!id) throw new Error("usage: ocw workspace bind <id> [--project omnigent-project-id]");
+        const workspace = await client.bindWorkspace(id, opt("project", "p"));
+        console.log(`bound ${workspace.id} → ${workspace.omnigentProjectId}`);
+      } else if (sub === "archive") {
+        await client.patchWorkspace(positional[1], { archived: true });
+        console.log("archived");
+      } else {
+        throw new Error("usage: ocw workspace create|bind|archive …");
+      }
+      return;
+    }
+    case "work": {
+      const sub = positional[0];
+      if (sub === "new") {
+        const title = positional[1];
+        const workspaceId = opt("workspace", "w");
+        if (!title || !workspaceId) {
+          throw new Error('usage: ocw work new "<title>" -w <workspace> [--brief "…"]');
+        }
+        const item = await client.createWorkItem({
+          workspaceId,
+          title,
+          brief: opt("brief", "b") ?? "",
+        });
+        console.log(`created ${item.id} → ${base.replace(/:\d+$/, ":3000")}/work-items/${item.id}`);
+      } else if (sub === "run") {
+        const id = positional[1];
+        if (!id) throw new Error("usage: ocw work run <id> [--harness claude-code]");
+        const attempt = await client.createAttempt(id, {
+          harness: opt("harness") ?? "claude-code",
+          launch: true,
+        });
+        console.log(`attempt ${attempt.ordinal} ${attempt.status}${attempt.rootSessionId ? ` → session ${attempt.rootSessionId}` : ""}`);
+      } else if (sub === "done") {
+        const item = await client.patchWorkItem(positional[1], { status: "done" });
+        console.log(`done: ${item.id}`);
+      } else if (sub === "show") {
+        const snap = await client.snapshot();
+        const item = snap.workItems.find((value) => value.id === positional[1]);
+        if (!item) throw new Error("work item not found");
+        console.log(JSON.stringify({
+          ...item,
+          attempts: snap.attempts.filter((attempt) => attempt.workItemId === item.id),
+          gates: snap.gates.filter((gate) => gate.workItemId === item.id),
+          outcomes: snap.outcomes.filter((outcome) => outcome.workItemId === item.id),
+        }, null, 2));
+      } else {
+        throw new Error("usage: ocw work new|run|done|show …");
+      }
+      return;
+    }
+    case "gate": {
+      const sub = positional[0];
+      if (sub !== "resolve") throw new Error("usage: ocw gate resolve <gate-id> <decision>");
+      const gateId = positional[1];
+      const resolution = positional.slice(2).join(" ");
+      if (!gateId || !resolution) throw new Error("usage: ocw gate resolve <gate-id> <decision>");
+      await client.resolveGate(gateId, { resolution, resolvedBy: opt("by") ?? "richard" });
+      console.log("decision recorded");
+      return;
+    }
+    case "outcome": {
+      const sub = positional[0];
+      if (sub !== "attach") {
+        throw new Error("usage: ocw outcome attach <work-id> <title> --kind document [--uri path]");
+      }
+      const workItemId = positional[1];
+      const title = positional[2];
+      const kind = opt("kind");
+      if (!workItemId || !title || !kind) {
+        throw new Error("usage: ocw outcome attach <work-id> <title> --kind document [--uri path]");
+      }
+      const outcome = await client.createOutcome({
+        workItemId,
+        title,
+        kind: kind as Parameters<typeof client.createOutcome>[0]["kind"],
+        uri: opt("uri"),
+        metadata: {},
+      });
+      console.log(`attached outcome ${outcome.id}`);
+      return;
+    }
     default:
-      console.log(`omnicowork (ocw) — self-hosted multiplayer cowork
+      console.log(`omnicowork (ocw) — durable local agentic work
 
 usage:
   ocw serve [--demo] [--port=4400]     start the server (demo or omnigent engine)
+  ocw workspace create <name> [-d desc] | bind <id> [--project id] | archive <id>
+  ocw work new "<title>" -w <workspace> [--brief "…"]
+  ocw work run <id> [--harness claude-code] | done <id> | show <id>
+  ocw gate resolve <gate-id> <decision> [--by name]
+  ocw outcome attach <work-id> <title> --kind document [--uri path]
+  ocw ls [work|workspaces]
+
+legacy compatibility:
   ocw new "<prompt>" [-p proj] [-a agent|"omnigent (auto)"|"orchestrator (fan-out)"]
   ocw ls [sessions|artifacts|projects]
   ocw send <sessionId> <text…>

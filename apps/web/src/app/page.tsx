@@ -1,123 +1,178 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowUp } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
-import { AUTO_AGENT, BRIEF_PROMPT, HARNESSES, ORCHESTRATOR_AGENT } from "@/lib/domain";
+  WorkView,
+  WorkViewToggle,
+  useWorkViewMode,
+} from "@/components/work-view";
 import { useStore } from "@/lib/store";
-import { HarnessBadge, StatePill } from "@/components/bits";
-import Link from "next/link";
 
-export default function HomePage() {
-  const router = useRouter();
-  const { projects, tasks, dispatchTask } = useStore();
-  const [prompt, setPrompt] = useState(BRIEF_PROMPT);
-  const [mode, setMode] = useState<"chat" | "cowork">("cowork");
-  const [agentSel, setAgentSel] = useState<string>(AUTO_AGENT);
-  const [projectId, setProjectId] = useState("acme-research");
+function titleFromRequest(request: string) {
+  const firstLine = request.split("\n").find((line) => line.trim())?.trim() ?? request;
+  return firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
+}
 
-  const active = tasks.filter((t) => t.state !== "settled").slice(0, 5);
+export default function MyWorkPage() {
+  const store = useStore();
+  const activeWorkspaces = useMemo(
+    () => store.workspaces.filter((workspace) => !workspace.archived),
+    [store.workspaces]
+  );
+  const [request, setRequest] = useState("");
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [view, setView] = useWorkViewMode();
+  const effectiveWorkspaceId = activeWorkspaces.some(
+    (workspace) => workspace.id === workspaceId
+  )
+    ? workspaceId
+    : activeWorkspaces[0]?.id ?? "";
 
-  async function send() {
-    if (!prompt.trim()) return;
-    const sessionId = await dispatchTask(prompt.trim(), projectId, agentSel);
-    router.push(`/sessions/${sessionId}`);
+  const attemptsByItem = useMemo(
+    () =>
+      store.attempts.reduce<Record<string, number>>((counts, attempt) => {
+        counts[attempt.workItemId] = (counts[attempt.workItemId] ?? 0) + 1;
+        return counts;
+      }, {}),
+    [store.attempts]
+  );
+
+  async function startWork() {
+    const prompt = request.trim();
+    if (!effectiveWorkspaceId || !prompt) return;
+    let saved = false;
+    setSubmitting(true);
+    setError("");
+    try {
+      const item = await store.createWorkItem(
+        effectiveWorkspaceId,
+        titleFromRequest(prompt),
+        prompt
+      );
+      saved = true;
+      await store.runWorkItem(item.id, "auto");
+      setRequest("");
+    } catch (cause) {
+      if (saved) setRequest("");
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(
+        saved
+          ? `Your work was saved, but it could not start: ${message}`
+          : message
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-10 pt-[9vh]">
-      <h1 className="text-balance text-center font-serif text-3xl font-medium tracking-tight md:text-4xl">
-        What should we work on, Richard?
-      </h1>
+    <div className="mx-auto max-w-7xl space-y-10">
+      <div className="pt-7 text-center md:pt-12">
+        <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">
+          Local · durable · yours
+        </p>
+        <h1 className="text-4xl font-black tracking-[-0.035em] text-foreground md:text-5xl">
+          What are we working on?
+        </h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
+          Describe the work. OmniCowork will organize it, run it, and keep the result.
+        </p>
+      </div>
 
-      <Card className="overflow-hidden shadow-sm">
+      <Card className="relative mx-auto max-w-3xl overflow-hidden border-primary/25 bg-card/95 p-3 shadow-[0_24px_70px_-35px_hsl(var(--primary)/0.4)] backdrop-blur">
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-primary" />
         <Textarea
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe the work…"
-          className="min-h-20 resize-none border-0 px-4 pt-4 text-[14.5px] shadow-none focus-visible:ring-0"
+          autoFocus
+          value={request}
+          onChange={(event) => setRequest(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              void startWork();
+            }
+          }}
+          placeholder="Ask for anything: fix a bug, research a question, prepare a document…"
+          className="min-h-32 resize-none border-0 bg-transparent px-3 pt-4 text-base leading-7 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
         />
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-1">
-          <div className="flex rounded-lg bg-muted p-0.5 text-xs">
-            {(["chat", "cowork"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={
-                  "rounded-md px-3 py-1.5 capitalize " +
-                  (mode === m ? "bg-background font-semibold shadow-sm" : "text-muted-foreground")
-                }
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-
-          <Picker label="project" value={projectId} options={projects.map((p) => p.id)} onSelect={setProjectId} />
-          <Picker label="agent" value={agentSel} options={[AUTO_AGENT, ORCHESTRATOR_AGENT, ...HARNESSES]} onSelect={setAgentSel} mono />
-
-          <Button onClick={() => void send()} className="ml-auto">
-            Send
+        <div className="flex items-center gap-2 border-t border-primary/10 px-1 pt-3">
+          {activeWorkspaces.length ? (
+            <select
+              value={effectiveWorkspaceId}
+              onChange={(event) => setWorkspaceId(event.target.value)}
+              className="max-w-56 rounded-full border border-primary/15 bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground outline-none focus:ring-2 focus:ring-ring/30"
+              aria-label="Workspace"
+            >
+              {activeWorkspaces.map((workspace) => (
+                  <option key={workspace.id} value={workspace.id}>
+                    {workspace.name}
+                  </option>
+                ))}
+            </select>
+          ) : (
+            <Link href="/workspaces" className="text-xs font-medium text-primary hover:underline">
+              Create your first Workspace
+            </Link>
+          )}
+          <span className="hidden text-[11px] text-muted-foreground sm:block">
+            ⌘ Enter to start
+          </span>
+          <Button
+            size="icon"
+            className="ml-auto size-9 rounded-full"
+            onClick={() => void startWork()}
+            disabled={!effectiveWorkspaceId || !request.trim() || submitting}
+            aria-label="Start work"
+          >
+            <ArrowUp className="size-4" />
           </Button>
         </div>
+        {error && (
+          <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+            {error}{" "}
+            <span className="font-medium">Open it below to retry.</span>
+          </p>
+        )}
       </Card>
 
-      <section>
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Active</h2>
-        <div className="divide-y border-y">
-          {active.map((t) => (
-            <Link
-              key={t.id}
-              href={`/sessions/${t.sessionId}`}
-              className="flex items-center gap-3 py-3 text-sm hover:bg-muted/40"
-            >
-              <HarnessBadge name={t.harness} />
-              <span className="flex-1 truncate">{t.title}</span>
-              <StatePill state={t.state} />
-              <span className="w-10 text-right text-xs text-muted-foreground">{t.startedAgo}</span>
-            </Link>
-          ))}
+      {store.runtimeStatus === "offline" && (
+        <div className="mx-auto -mt-5 max-w-3xl rounded-xl border border-[hsl(var(--warning)/0.25)] bg-[hsl(var(--warning-soft))] px-4 py-3 text-xs text-[hsl(var(--warning))]">
+          <span className="font-semibold">Execution is paused.</span>{" "}
+          {store.runtimeMessage} Work you submit is still saved and can be retried when the
+          runtime returns.
         </div>
+      )}
+
+      <section>
+        <div className="mb-4 flex items-end border-b border-primary/10 pb-3">
+          <div>
+            <p className="mb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-primary">
+              Work ledger
+            </p>
+            <h2 className="font-ledger text-xl font-black tracking-tight">Your work</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Running, waiting, and completed work across every Workspace.
+            </p>
+          </div>
+          <div className="ml-auto">
+            <WorkViewToggle value={view} onChange={setView} />
+          </div>
+        </div>
+        <WorkView
+          items={store.workItems}
+          workspaces={store.workspaces}
+          attemptsByItem={attemptsByItem}
+          mode={view}
+          showWorkspace
+          onMove={(itemId, status) => store.updateWorkItem(itemId, { status })}
+        />
       </section>
     </div>
-  );
-}
-
-function Picker({
-  label,
-  value,
-  options,
-  onSelect,
-  mono,
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  onSelect: (v: string) => void;
-  mono?: boolean;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted/60">
-        {label} <b className={(mono ? "font-mono " : "") + "font-semibold text-foreground"}>{value}</b>
-        <ChevronDown className="size-3" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {options.map((o) => (
-          <DropdownMenuItem key={o} onSelect={() => onSelect(o)} className={mono ? "font-mono text-xs" : "text-xs"}>
-            {o}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

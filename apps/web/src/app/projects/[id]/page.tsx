@@ -19,10 +19,13 @@ const COLUMNS: { state: TaskState; title: string }[] = [
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
-  const { projects, tasks } = useStore();
+  const { hydrated, projects, tasks } = useStore();
   const [view, setView] = useState<"board" | "list">("board");
 
   const project = projects.find((p) => p.id === id);
+  if (!hydrated) {
+    return <div className="h-64 animate-pulse rounded-xl bg-muted" />;
+  }
   if (!project) notFound();
   const mine = tasks.filter((t) => t.projectId === id);
 

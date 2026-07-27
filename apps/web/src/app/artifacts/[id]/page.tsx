@@ -19,7 +19,7 @@ export default function ArtifactPage() {
   if (!artifact) {
     return (
       <p className="p-8 text-sm text-muted-foreground">
-        {store.connected ? "Artifact not found." : "Connecting to the OmniCowork server…"}
+        {store.hydrated ? "Artifact not found." : "Connecting to the OmniCowork server…"}
       </p>
     );
   }
